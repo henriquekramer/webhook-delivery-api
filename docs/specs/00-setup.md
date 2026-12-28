@@ -32,10 +32,10 @@ package.json  tsconfig.json  eslint.config.js  vitest.config.ts
 
 **Produz:** `buildApp(options?: FastifyServerOptions): FastifyInstance`, em `src/app.ts`.
 
-- [ ] `package.json` com `"type": "module"`, `engines.node` `>=24` e os scripts `typecheck`, `lint`, `format`, `format:check`, `test` e `test:watch`. `.nvmrc` com `24`.
-- [ ] Instalar `fastify`; em desenvolvimento, `typescript`, `@types/node`, `vitest`, `eslint`, `@eslint/js`, `typescript-eslint`, `eslint-config-prettier`, `globals` e `prettier`.
-- [ ] `tsconfig.json` com `strict`, `noUncheckedIndexedAccess`, `noEmit`, `erasableSyntaxOnly`, `verbatimModuleSyntax` e `allowImportingTsExtensions`.
-- [ ] Testes em `tests/app.test.ts`, com o `inject()` do Fastify, que simula a requisição sem abrir porta:
+- [x] `package.json` com `"type": "module"`, `engines.node` `>=24` e os scripts `typecheck`, `lint`, `format`, `format:check`, `test` e `test:watch`. `.nvmrc` com `24`.
+- [x] Instalar `fastify`; em desenvolvimento, `typescript`, `@types/node`, `vitest`, `eslint`, `@eslint/js`, `typescript-eslint`, `eslint-config-prettier`, `globals` e `prettier`.
+- [x] `tsconfig.json` com `strict`, `noUncheckedIndexedAccess`, `noEmit`, `erasableSyntaxOnly`, `verbatimModuleSyntax` e `allowImportingTsExtensions`.
+- [x] Testes em `tests/app.test.ts`, com o `inject()` do Fastify, que simula a requisição sem abrir porta:
 
 ```ts
 it('GET /health responde ok', async () => {
@@ -50,11 +50,11 @@ it('rota inexistente responde 404', async () => {
 });
 ```
 
-- [ ] Rodar `npm test`: falha porque `src/app.ts` não existe.
-- [ ] Implementar `buildApp` com a rota `/health`.
-- [ ] `CLAUDE.md` curto: aponta para o desenho e as specs, lista as regras gerais e o comando de verificação.
-- [ ] Verificar: `npm run typecheck && npm run lint && npm run format:check && npm test` passa.
-- [ ] Commit: `feat: projeto Fastify com health check`.
+- [x] Rodar `npm test`: falha porque `src/app.ts` não existe.
+- [x] Implementar `buildApp` com a rota `/health`.
+- [x] `CLAUDE.md` curto: aponta para o desenho e as specs, lista as regras gerais e o comando de verificação.
+- [x] Verificar: `npm run typecheck && npm run lint && npm run format:check && npm test` passa.
+- [x] Commit: `feat: projeto Fastify com health check`.
 
 ## Tarefa 2: variáveis de ambiente e servidor
 
