@@ -67,8 +67,8 @@ it('rota inexistente responde 404', async () => {
 | `HOST` | texto não vazio | `127.0.0.1` |
 | `PORT` | inteiro de 1 a 65535 | `3000` |
 
-- [ ] Instalar `zod` e, em desenvolvimento, `pino-pretty`.
-- [ ] Testes em `tests/env.test.ts`:
+- [x] Instalar `zod` e, em desenvolvimento, `pino-pretty`.
+- [x] Testes em `tests/env.test.ts`:
 
 ```ts
 it('usa os padrões quando nada é informado', () => {
@@ -88,13 +88,13 @@ it('recusa NODE_ENV desconhecido', () => {
 });
 ```
 
-- [ ] Rodar `npm test`: falha porque `src/env.ts` não existe.
-- [ ] Implementar `loadEnv`, que lança um erro começando por `Variáveis de ambiente inválidas:` e listando cada campo.
-- [ ] Implementar `src/server.ts`: lê o ambiente, chama `buildApp` e `listen({ host, port })`. Ambiente inválido ou porta ocupada mostra o erro e termina com código 1. `SIGINT` e `SIGTERM` chamam `app.close()`, que espera as requisições em andamento.
-- [ ] Log do Fastify legível em `development` (`pino-pretty`) e em JSON em `production`.
-- [ ] Scripts `dev` (`node --env-file-if-exists=.env --watch src/server.ts`) e `start` (`node src/server.ts`). `.env.example` com as três variáveis.
-- [ ] Verificar: `curl http://127.0.0.1:3000/health` responde ok; `PORT=abc npm start` e uma segunda API na mesma porta terminam com código 1 e mensagem clara; `kill -TERM` encerra com código 0.
-- [ ] Commit: `feat: servidor com configuração validada`.
+- [x] Rodar `npm test`: falha porque `src/env.ts` não existe.
+- [x] Implementar `loadEnv`, que lança um erro começando por `Variáveis de ambiente inválidas:` e listando cada campo.
+- [x] Implementar `src/server.ts`: lê o ambiente, chama `buildApp` e `listen({ host, port })`. Ambiente inválido ou porta ocupada mostra o erro e termina com código 1. `SIGINT` e `SIGTERM` chamam `app.close()`, que espera as requisições em andamento.
+- [x] Log do Fastify legível em `development` (`pino-pretty`) e em JSON em `production`.
+- [x] Scripts `dev` (`node --env-file-if-exists=.env --watch src/server.ts`) e `start` (`node src/server.ts`). `.env.example` com as três variáveis.
+- [x] Verificar: `curl http://127.0.0.1:3000/health` responde ok; `PORT=abc npm start` e uma segunda API na mesma porta terminam com código 1 e mensagem clara; `kill -TERM` encerra com código 0.
+- [x] Commit: `feat: servidor com configuração validada`.
 
 ## Tarefa 3: PostgreSQL local e README
 
