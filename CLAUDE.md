@@ -7,7 +7,11 @@ Serviço de entrega de webhooks com Fastify, Prisma, PostgreSQL e BullMQ. Leia [
 - Node 24 roda `.ts` direto, **sem build**: imports relativos terminam em `.ts`, tipos com `import type`, nada de `enum` ou `namespace`.
 - Código e rotas em inglês; mensagens de erro e documentação em português.
 - `buildApp()` monta a API sem abrir porta. Cada teste cria a própria instância e usa `app.inject()`.
-- `process.env` só é lido em `src/server.ts`, que o entrega ao `loadEnv`. Nova variável: atualizar `.env.example`.
+- `process.env` só é lido em `src/server.ts`, que o entrega ao `loadEnv`, e em `prisma.config.ts`. Nova variável: atualizar `.env.example`.
+- Rotas em plugins `FastifyPluginAsyncZod`, um `routes.ts` por pasta, registrados no `buildApp` depois do `registerDocs`. Toda rota declara o schema da entrada e o da resposta: campo não declarado na resposta não é enviado.
+- Erro previsto: `throw new AppError(status, code, message)`. Qualquer outro vira 500 genérico na resposta e vai completo para o log.
+- Prisma fixo na versão 7. Mudou o `schema.prisma`: `npm run db:migrate -- --name <nome>` e `npm run db:generate`. O `src/generated/` fica fora do Git.
+- Testes em `tests/`, com o Docker aberto. Quem usa o banco importa `db` de `tests/db.ts`, que esvazia as tabelas antes de cada teste.
 - TypeScript fixo em `~6.0`, a versão já usada com o typescript-eslint.
 - Documentação do Fastify para consulta: https://fastify.dev/llms.txt
 

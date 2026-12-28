@@ -30,6 +30,7 @@ src/errors/error-response.ts      traduz qualquer erro para status e corpo
 src/docs.ts                       configuração do Swagger
 tests/global-setup.ts             sobe o PostgreSQL e aplica as migrations
 tests/db.ts                       cliente dos testes, com a limpeza entre eles
+tests/migrations.test.ts          migrations iguais ao schema
 .github/workflows/ci.yml
 ```
 
@@ -150,12 +151,12 @@ it('não envia campo que a resposta não declara', async () => {
 
 ## Tarefa 5: CI e README
 
-- [ ] `.github/workflows/ci.yml`, em PR e em push na `main`: Node do `.nvmrc`, `npm ci`, typecheck, lint, formatação e testes. O Testcontainers sobe o banco, então não há serviço de PostgreSQL no arquivo.
-- [ ] No CI, conferir também que as migrations correspondem ao `schema.prisma`.
-- [ ] `README.md`: `DATABASE_URL`, migrations, `/docs`, formato de erro e testes precisando do Docker. Sai o aviso de que a API não se conecta ao banco.
-- [ ] `CLAUDE.md`: convenções de rotas, erros, banco e testes.
-- [ ] Rodar as verificações e seguir o README em uma cópia limpa.
-- [ ] Commit: `chore: CI e README`. Push, PR e CI verde.
+- [x] `.github/workflows/ci.yml`, em PR e em push na `main`: Node do `.nvmrc`, `npm ci`, typecheck, lint, formatação e testes. O Testcontainers sobe o banco, então não há serviço de PostgreSQL no arquivo.
+- [x] `tests/migrations.test.ts` confere que as migrations correspondem ao `schema.prisma`. Como teste, roda também na máquina de quem altera o schema, e não só no CI.
+- [x] `README.md`: `DATABASE_URL`, migrations, `/docs`, formato de erro e testes precisando do Docker. Sai o aviso de que a API não se conecta ao banco.
+- [x] `CLAUDE.md`: convenções de rotas, erros, banco e testes.
+- [x] Rodar as verificações e seguir o README em uma cópia limpa.
+- [x] Commit: `chore: CI e README`. Push, PR e CI verde.
 
 ---
 
