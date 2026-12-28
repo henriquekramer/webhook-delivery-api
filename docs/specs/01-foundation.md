@@ -39,10 +39,10 @@ tests/db.ts                       cliente dos testes, com a limpeza entre eles
 
 **Produz:** `DATABASE_URL` em `Env`; `createDb(url: string): PrismaClient` e `assertDbConnection(db: PrismaClient): Promise<void>`, em `src/db.ts`.
 
-- [ ] Instalar o Prisma 7, `pg` e `@testcontainers/postgresql`.
-- [ ] `schema.prisma` com o gerador `prisma-client` (saída em `src/generated`, `importFileExtension = "ts"`) e o modelo `Application`: `id` (UUID v7), `name`, `apiKeyHash` (único) e `createdAt`. Tabela `applications`, colunas em `snake_case`, data com fuso.
-- [ ] Scripts `db:generate`, `db:migrate` (`migrate dev`), `db:deploy` (`migrate deploy`) e `db:studio`, lendo o `.env`. `postinstall` com `prisma generate`.
-- [ ] Testes em `tests/env.test.ts`. `DATABASE_URL` é obrigatória, então os testes atuais passam a informá-la:
+- [x] Instalar o Prisma 7, `pg` e `@testcontainers/postgresql`.
+- [x] `schema.prisma` com o gerador `prisma-client` (saída em `src/generated`, `importFileExtension = "ts"`) e o modelo `Application`: `id` (UUID v7), `name`, `apiKeyHash` (único) e `createdAt`. Tabela `applications`, colunas em `snake_case`, data com fuso.
+- [x] Scripts `db:generate`, `db:migrate` (`migrate dev`), `db:deploy` (`migrate deploy`) e `db:studio`, lendo o `.env`. `postinstall` com `prisma generate`.
+- [x] Testes em `tests/env.test.ts`. `DATABASE_URL` é obrigatória, então os testes atuais passam a informá-la:
 
 ```ts
 it.each([undefined, '', 'localhost:5432/app', 'mongodb://localhost/app'])(
@@ -53,7 +53,7 @@ it.each([undefined, '', 'localhost:5432/app', 'mongodb://localhost/app'])(
 );
 ```
 
-- [ ] Testes em `tests/db.test.ts`:
+- [x] Testes em `tests/db.test.ts`:
 
 ```ts
 it('grava e lê uma aplicação', async () => {
@@ -71,13 +71,13 @@ it('acusa banco fora do ar', async () => {
 });
 ```
 
-- [ ] Rodar `npm test` e ver falhar.
-- [ ] `tests/global-setup.ts` sobe o `postgres:18-alpine`, roda `prisma migrate deploy` e entrega o endereço aos testes com `provide`. `tests/db.ts` esvazia as tabelas antes de cada teste. `fileParallelism: false`, porque os arquivos dividem o mesmo banco.
-- [ ] Implementar `createDb` com o `PrismaPg`, com limite de 5 segundos para conectar. `assertDbConnection` faz um `SELECT 1`: o `$connect()` do Prisma 7 não acusa banco fora do ar.
-- [ ] `server.ts`: verifica o banco antes do `listen` e o desconecta depois do `app.close()`.
-- [ ] Criar a primeira migration com `npm run db:migrate -- --name init`.
-- [ ] Verificar: com o banco no ar, a API sobe; com ele parado, termina com código 1 em poucos segundos e mensagem clara.
-- [ ] Commit: `feat: conexão com o PostgreSQL`.
+- [x] Rodar `npm test` e ver falhar.
+- [x] `tests/global-setup.ts` sobe o `postgres:18-alpine`, roda `prisma migrate deploy` e entrega o endereço aos testes com `provide`. `tests/db.ts` esvazia as tabelas antes de cada teste. `fileParallelism: false`, porque os arquivos dividem o mesmo banco.
+- [x] Implementar `createDb` com o `PrismaPg`, com limite de 5 segundos para conectar. `assertDbConnection` faz um `SELECT 1`: o `$connect()` do Prisma 7 não acusa banco fora do ar.
+- [x] `server.ts`: verifica o banco antes do `listen` e o desconecta depois do `app.close()`.
+- [x] Criar a primeira migration com `npm run db:migrate -- --name init`.
+- [x] Verificar: com o banco no ar, a API sobe; com ele parado, termina com código 1 em poucos segundos e mensagem clara.
+- [x] Commit: `feat: conexão com o PostgreSQL`.
 
 ## Tarefa 2: formato único de erro
 
