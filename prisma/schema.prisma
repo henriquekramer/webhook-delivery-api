@@ -1,0 +1,19 @@
+generator client {
+  provider            = "prisma-client"
+  output              = "../src/generated"
+  importFileExtension = "ts"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+/// Sistema que usa o serviço, identificado pela API key.
+model Application {
+  id         String   @id @default(uuid(7)) @db.Uuid
+  name       String
+  apiKeyHash String   @unique @map("api_key_hash")
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@map("applications")
+}

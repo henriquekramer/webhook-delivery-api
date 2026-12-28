@@ -5,3 +5,6 @@ node_modules/
 !.env.test.example
 coverage/
 .DS_Store
+
+# Cliente gerado pelo Prisma
+src/generated/
