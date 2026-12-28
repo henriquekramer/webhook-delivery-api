@@ -22,7 +22,7 @@ it('GET /docs/json descreve as rotas a partir dos schemas', async () => {
 
   expect(res.statusCode).toBe(200);
   expect(res.json().info.title).toBe('Webhook Delivery API');
-  expect(Object.keys(res.json().paths)).toEqual(['/health']);
+  expect(Object.keys(res.json().paths)).toContain('/health');
   expect(
     res.json().paths['/health'].get.responses['200'].content['application/json'].schema,
   ).toMatchObject({ type: 'object', required: ['status'] });

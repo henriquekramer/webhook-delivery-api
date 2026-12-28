@@ -21,7 +21,9 @@ src/auth/api-key.ts               gera a chave e calcula o hash
 src/auth/applications.ts          cria uma aplicação
 src/auth/require-api-key.ts       exige a chave em um escopo
 src/endpoints/schemas.ts          schemas de entrada e saída
+src/endpoints/secret.ts           gera o segredo da assinatura
 src/endpoints/routes.ts           rotas
+src/errors/loggable-error.ts      tira do log os valores que o Prisma põe no erro
 src/app.ts                        + db e o escopo protegido
 src/docs.ts                       + API key na documentação
 scripts/create-app.ts             cria uma aplicação pela linha de comando
@@ -110,15 +112,15 @@ it('identifica a aplicação pela chave', async () => {
 - A lista vem do mais novo para o mais antigo, sem paginação: uma aplicação tem poucos destinos.
 - A mesma URL pode ser cadastrada mais de uma vez; cada cadastro recebe as próprias entregas.
 
-- [ ] Modelo `Endpoint`, com relação para `Application` e índice em `application_id`. Migration `endpoints`.
-- [ ] Testes em `tests/endpoints.test.ts`, com duas aplicações, Loja e Outra:
+- [x] Modelo `Endpoint`, com relação para `Application` e índice em `application_id`. Migration `endpoints`.
+- [x] Testes em `tests/endpoints.test.ts`, com duas aplicações, Loja e Outra:
   - o `POST` responde 201 com o segredo, no formato `^whsec_[A-Za-z0-9+/]{43}=$`, e o destino nasce ativo;
   - `GET /endpoints` e `GET /endpoints/:id` não trazem o segredo, nem o texto dele;
   - a Outra não vê o destino da Loja na lista e recebe 404 no detalhe, igual ao de um id que não existe;
   - id que não é UUID responde 400;
   - são recusados: `ftp://a.co`, `a.co`, `https://u:p@a.co`, lista vazia, tipo repetido, `Order.Paid` e `order..paid`.
-- [ ] Rodar e ver falhar. Implementar.
-- [ ] Commit: `feat: cadastro e consulta de destinos`.
+- [x] Rodar e ver falhar. Implementar.
+- [x] Commit: `feat: cadastro e consulta de destinos`.
 
 ## Tarefa 4: editar destinos e documentação
 

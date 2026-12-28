@@ -15,5 +15,24 @@ model Application {
   apiKeyHash String   @unique @map("api_key_hash")
   createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
 
+  endpoints Endpoint[]
+
   @@map("applications")
+}
+
+/// URL que recebe os eventos de uma aplicação.
+model Endpoint {
+  id            String   @id @default(uuid(7)) @db.Uuid
+  applicationId String   @map("application_id") @db.Uuid
+  url           String
+  eventTypes    String[] @map("event_types")
+  /// Assina as entregas. Precisa ser lido de volta, então não pode ser um hash.
+  secret        String
+  active        Boolean  @default(true)
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  application Application @relation(fields: [applicationId], references: [id])
+
+  @@index([applicationId])
+  @@map("endpoints")
 }
