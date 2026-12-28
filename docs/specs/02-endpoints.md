@@ -126,12 +126,12 @@ it('identifica a aplicação pela chave', async () => {
 
 **Produz:** `PATCH /endpoints/:id`, com `url`, `eventTypes` e `active`, todos opcionais, mas ao menos um.
 
-- [ ] Testes: altera só o campo enviado; desativa e reativa; corpo vazio e corpo só com campo desconhecido respondem 400; a Outra recebe 404 e o destino da Loja continua igual; a resposta não traz o segredo.
-- [ ] Rodar e ver falhar. Implementar com o `applicationId` no `where` da própria atualização, em um comando só.
-- [ ] Swagger: botão para informar a API key, e as rotas abertas marcadas como tal. Teste conferindo os dois.
-- [ ] `README.md`: criar uma aplicação e cadastrar o primeiro destino com `curl`. `CLAUDE.md`: rotas protegidas e filtro por aplicação.
-- [ ] Verificar: seguir o exemplo do README com a API rodando.
-- [ ] Commit: `feat: edição de destinos`. Push, PR e CI verde.
+- [x] Testes: altera só o campo enviado; desativa e reativa; corpo vazio e corpo só com campo desconhecido respondem 400; a Outra recebe 404 e o destino da Loja continua igual; a resposta não traz o segredo.
+- [x] Rodar e ver falhar. Implementar com o `applicationId` no `where` da própria atualização, em um comando só.
+- [x] Swagger: botão para informar a API key, rotas abertas marcadas como tal e exemplos reais no corpo. Teste conferindo os três.
+- [x] `README.md`: criar uma aplicação e cadastrar o primeiro destino com `curl`. `CLAUDE.md`: rotas protegidas e filtro por aplicação.
+- [x] Verificar: seguir o exemplo do README com a API rodando.
+- [x] Commit: `feat: edição de destinos`. Push, PR e CI verde.
 
 ---
 

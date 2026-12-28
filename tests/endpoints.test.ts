@@ -30,6 +30,7 @@ async function createClient(name: string) {
     id,
     get: (url: string) => app.inject({ method: 'GET', url, headers }),
     post: (url: string, payload: object) => app.inject({ method: 'POST', url, headers, payload }),
+    patch: (url: string, payload: object) => app.inject({ method: 'PATCH', url, headers, payload }),
   };
 }
 
@@ -138,5 +139,65 @@ describe('GET /endpoints/:id', () => {
 
   it('recusa id que não é UUID', async () => {
     expect((await loja.get('/endpoints/123')).statusCode).toBe(400);
+  });
+});
+
+describe('PATCH /endpoints/:id', () => {
+  let secret: string;
+  let endpoint: { id: string };
+  let url: string;
+
+  beforeEach(async () => {
+    ({ secret, ...endpoint } = (await loja.post('/endpoints', VALID)).json());
+    url = `/endpoints/${endpoint.id}`;
+  });
+
+  it.each([
+    { url: 'https://nova.com' },
+    { eventTypes: ['order.canceled', 'order.paid'] },
+    { active: false },
+  ])('altera só o campo enviado: %j', async (change) => {
+    const res = await loja.patch(url, change);
+
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toEqual({ ...endpoint, ...change });
+    expect((await loja.get(url)).json()).toEqual({ ...endpoint, ...change });
+  });
+
+  it('reativa um destino', async () => {
+    await loja.patch(url, { active: false });
+
+    expect((await loja.patch(url, { active: true })).json().active).toBe(true);
+  });
+
+  it('não troca nem mostra o segredo', async () => {
+    const res = await loja.patch(url, { active: false, secret: 'whsec_outro' });
+    const saved = await db.endpoint.findUniqueOrThrow({ where: { id: endpoint.id } });
+
+    expect(res.json()).not.toHaveProperty('secret');
+    expect(saved.secret).toBe(secret);
+  });
+
+  it.each([
+    ['corpo vazio', {}],
+    ['só campo desconhecido', { nome: 'x' }],
+    ['valor inválido', { url: 'ftp://a.co' }],
+  ])('recusa %s', async (_name, change) => {
+    const res = await loja.patch(url, change);
+
+    expect(res.statusCode).toBe(400);
+    expect(res.json().error.code).toBe('VALIDATION_ERROR');
+  });
+
+  it('não altera destino de outra aplicação', async () => {
+    const res = await outra.patch(url, { active: false });
+
+    expect(res.statusCode).toBe(404);
+    expect(res.json().error.message).toBe('Destino não encontrado.');
+    expect((await loja.get(url)).json()).toEqual(endpoint);
+  });
+
+  it('responde 404 para id que não existe', async () => {
+    expect((await loja.patch(`/endpoints/${UNKNOWN_ID}`, { active: false })).statusCode).toBe(404);
   });
 });

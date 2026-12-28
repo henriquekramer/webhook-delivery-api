@@ -14,6 +14,9 @@ export function registerDocs(app: FastifyInstance): void {
           'Recebe eventos e os entrega por webhook, com novas tentativas, assinatura e histórico.',
         version: '1.0.0',
       },
+      components: { securitySchemes: { apiKey: { type: 'http', scheme: 'bearer' } } },
+      // Vale para todas as rotas; as abertas declaram `security: []`.
+      security: [{ apiKey: [] }],
     },
     // Converte os schemas do Zod para o formato do OpenAPI.
     transform: jsonSchemaTransform,

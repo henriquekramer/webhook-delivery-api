@@ -21,7 +21,17 @@ const eventTypes = z
   .max(50)
   .refine((types) => new Set(types).size === types.length, 'Event types must be unique');
 
-export const createEndpointBody = z.object({ url, eventTypes });
+// Sem exemplos, o Swagger preenche o corpo com textos aleatórios que passam na validação.
+export const createEndpointBody = z.object({ url, eventTypes }).meta({
+  examples: [{ url: 'https://transportadora.com/avisos', eventTypes: ['order.paid'] }],
+});
+
+export const updateEndpointBody = z
+  .object({ url, eventTypes, active: z.boolean() })
+  .partial()
+  .refine((changes) => Object.keys(changes).length > 0, 'Send at least one field to change')
+  // Um campo só, para que executar o exemplo não troque a URL e os tipos do destino.
+  .meta({ examples: [{ active: false }] });
 
 export const endpointParams = z.object({ id: z.uuid() });
 

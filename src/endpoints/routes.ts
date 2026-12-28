@@ -7,6 +7,7 @@ import {
   createEndpointBody,
   endpointParams,
   endpointResponse,
+  updateEndpointBody,
 } from './schemas.ts';
 import { generateSecret } from './secret.ts';
 
@@ -27,6 +28,8 @@ const toResponse = (endpoint: PublicEndpoint) => ({
   ...endpoint,
   createdAt: endpoint.createdAt.toISOString(),
 });
+
+const notFound = () => new AppError(404, 'NOT_FOUND', 'Destino não encontrado.');
 
 export const endpointRoutes: FastifyPluginAsyncZod<{ db: PrismaClient }> = async (app, { db }) => {
   app.post(
@@ -86,7 +89,32 @@ export const endpointRoutes: FastifyPluginAsyncZod<{ db: PrismaClient }> = async
         select: publicFields,
       });
 
-      if (!endpoint) throw new AppError(404, 'NOT_FOUND', 'Destino não encontrado.');
+      if (!endpoint) throw notFound();
+
+      return toResponse(endpoint);
+    },
+  );
+
+  app.patch(
+    '/endpoints/:id',
+    {
+      schema: {
+        tags,
+        summary: 'Edita, desativa ou reativa um destino',
+        params: endpointParams,
+        body: updateEndpointBody,
+        response: { 200: endpointResponse },
+      },
+    },
+    async (request) => {
+      // Confere o dono e altera em um comando só. Volta uma lista, com um item ou nenhum.
+      const [endpoint] = await db.endpoint.updateManyAndReturn({
+        where: { id: request.params.id, applicationId: request.application.id },
+        data: request.body,
+        select: publicFields,
+      });
+
+      if (!endpoint) throw notFound();
 
       return toResponse(endpoint);
     },
