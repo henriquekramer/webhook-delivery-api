@@ -142,11 +142,11 @@ it('não envia campo que a resposta não declara', async () => {
 
 **Produz:** `registerDocs(app: FastifyInstance): void`, em `src/docs.ts`.
 
-- [ ] Instalar `@fastify/swagger` e `@fastify/swagger-ui`.
-- [ ] Testes em `tests/docs.test.ts`: `GET /docs` responde 200 em HTML; `GET /docs/json` responde 200, com `info.title` igual a `Webhook Delivery API` e a rota `/health` em `paths`.
-- [ ] Rodar e ver falhar.
-- [ ] Implementar com o `jsonSchemaTransform`, que gera a documentação a partir dos mesmos schemas da validação. Registrar antes das rotas, senão elas não aparecem.
-- [ ] Commit: `feat: documentação no Swagger`.
+- [x] Instalar `@fastify/swagger` e `@fastify/swagger-ui`.
+- [x] Testes em `tests/docs.test.ts`: `GET /docs` responde 200 em HTML; `GET /docs/json` responde 200, com `info.title` igual a `Webhook Delivery API` e a rota `/health` em `paths`.
+- [x] Rodar e ver falhar.
+- [x] Implementar com o `jsonSchemaTransform`, que gera a documentação a partir dos mesmos schemas da validação. Registrar antes das rotas, senão elas não aparecem.
+- [x] Commit: `feat: documentação no Swagger`.
 
 ## Tarefa 5: CI e README
 

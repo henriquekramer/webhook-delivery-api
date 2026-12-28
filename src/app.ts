@@ -5,6 +5,7 @@ import Fastify, {
   type FastifyRequest,
   type FastifyServerOptions,
 } from 'fastify';
+import { registerDocs } from './docs.ts';
 import { AppError } from './errors/app-error.ts';
 import { toErrorResponse } from './errors/error-response.ts';
 import { healthRoutes } from './health/routes.ts';
@@ -26,6 +27,7 @@ export function buildApp(options: FastifyServerOptions = {}): FastifyInstance {
     handleError(new AppError(404, 'NOT_FOUND', 'Rota não encontrada.'), request, reply),
   );
 
+  registerDocs(app);
   app.register(healthRoutes);
 
   return app;

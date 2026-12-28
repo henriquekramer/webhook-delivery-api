@@ -23,6 +23,8 @@
     "db:studio": "node --env-file-if-exists=.env node_modules/prisma/build/index.js studio"
   },
   "dependencies": {
+    "@fastify/swagger": "^9.10.0",
+    "@fastify/swagger-ui": "^6.1.5",
     "@fastify/type-provider-zod": "^1.0.4",
     "@prisma/adapter-pg": "^7.10.1",
     "@prisma/client": "^7.10.1",
