@@ -29,6 +29,7 @@ src/worker.ts                  sobe o worker
 src/server.ts, src/app.ts      + fila
 scripts/receiver.ts            destino de teste, que confere a assinatura
 tests/app.ts                   + uma aplicação de teste com as suas chamadas
+tests/destination.ts           destino dos testes, em uma porta livre
 tests/queue.ts                 fila dos testes
 ```
 
@@ -76,7 +77,7 @@ it('cria uma entrega por destino ativo que escuta o tipo', async () => {
 - Só 2xx é sucesso. Redirecionamento não é seguido e conta como falha. O corpo da resposta é descartado sem ser lido.
 - `send` não lança erro de rede: devolve `error` com `TIMEOUT`, após 10 segundos, ou com o código do Node, como `ENOTFOUND`. Sem código, `NETWORK_ERROR`.
 
-- [ ] Testes em `tests/send.test.ts`, com um servidor HTTP local:
+- [x] Testes em `tests/send.test.ts`, com um servidor HTTP local:
 
 ```ts
 it('envia uma assinatura que a biblioteca oficial aceita', async () => {
@@ -94,9 +95,9 @@ it.each([
 ])('status %i: sucesso %s', async (status, ok) => { … });
 ```
 
-- [ ] Mais: corpo alterado não passa na verificação; corpo com acentos passa; o 302 não gera uma segunda requisição; destino que não responde dá `TIMEOUT` (com limite curto no teste); porta fechada e domínio inexistente dão erro sem lançar.
-- [ ] Rodar e ver falhar. Implementar.
-- [ ] Commit: `feat: envio assinado`.
+- [x] Mais: corpo alterado não passa na verificação; corpo com acentos passa; o 302 não gera uma segunda requisição; destino que não responde dá `TIMEOUT` (com limite curto no teste); porta fechada e domínio inexistente dão erro sem lançar.
+- [x] Rodar e ver falhar. Implementar.
+- [x] Commit: `feat: envio assinado`.
 
 ## Tarefa 3: fila e worker
 
