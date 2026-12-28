@@ -95,7 +95,7 @@ it('acusa banco fora do ar', async () => {
 | Outro erro 4xx do Fastify | o dele | `BAD_REQUEST` | Requisição inválida. |
 | Qualquer outro erro | 500 | `INTERNAL_ERROR` | Erro interno do servidor. |
 
-- [ ] Testes unitários em `tests/error-response.test.ts`, um por linha da tabela, com exceção da rota inexistente, mais:
+- [x] Testes unitários em `tests/error-response.test.ts`, um por linha da tabela, com exceção da rota inexistente, mais:
 
 ```ts
 it('não vaza a mensagem de um erro inesperado', () => {
@@ -105,10 +105,10 @@ it('não vaza a mensagem de um erro inesperado', () => {
 });
 ```
 
-- [ ] Testes em `tests/errors.test.ts`, pela API: rota inexistente, corpo `{"a":` e `GET /%zz` respondem no formato novo.
-- [ ] Rodar e ver falhar.
-- [ ] Implementar e registrar com `setErrorHandler`, `setNotFoundHandler` e `frameworkErrors`. Este último é necessário porque uma URL malformada não passa pelo `setErrorHandler`. Só os erros 500 vão para o log como erro, com a causa completa.
-- [ ] Commit: `feat: formato único de erro`.
+- [x] Testes em `tests/errors.test.ts`, pela API: rota inexistente, corpo `{"a":` e `GET /%zz` respondem no formato novo.
+- [x] Rodar e ver falhar.
+- [x] Implementar e registrar com `setErrorHandler`, `setNotFoundHandler` e `frameworkErrors`. Este último é necessário porque uma URL malformada não passa pelo `setErrorHandler`. Só os erros 500 vão para o log como erro, com a causa completa.
+- [x] Commit: `feat: formato único de erro`.
 
 ## Tarefa 3: validação com Zod
 
