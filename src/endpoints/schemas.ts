@@ -10,7 +10,7 @@ const url = z
   }, 'URL must not include credentials');
 
 // Minúsculas, números e _, com ponto entre as partes: order.paid
-const eventType = z
+export const eventType = z
   .string()
   .max(100)
   .regex(/^[a-z0-9_]+(\.[a-z0-9_]+)*$/);

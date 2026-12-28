@@ -11,6 +11,7 @@ import { endpointRoutes } from './endpoints/routes.ts';
 import { AppError } from './errors/app-error.ts';
 import { toErrorResponse } from './errors/error-response.ts';
 import { toLoggableError } from './errors/loggable-error.ts';
+import { eventRoutes } from './events/routes.ts';
 import type { PrismaClient } from './generated/client.ts';
 import { healthRoutes } from './health/routes.ts';
 
@@ -40,6 +41,7 @@ export function buildApp({ db, logger = false }: BuildAppOptions): FastifyInstan
   app.register(async (scope) => {
     requireApiKey(scope, db);
     scope.register(endpointRoutes, { db });
+    scope.register(eventRoutes, { db });
   });
 
   return app;

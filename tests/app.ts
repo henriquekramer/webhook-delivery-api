@@ -1,7 +1,24 @@
+import type { FastifyInstance } from 'fastify';
 import { buildApp, type BuildAppOptions } from '../src/app.ts';
+import { createApplication } from '../src/auth/applications.ts';
 import { db } from './db.ts';
 
 /** A API com o banco dos testes. */
 export function buildTestApp(options: Omit<BuildAppOptions, 'db'> = {}) {
   return buildApp({ db, ...options });
+}
+
+export type Client = Awaited<ReturnType<typeof createClient>>;
+
+/** Uma aplicação nova e as chamadas feitas com a chave dela. */
+export async function createClient(app: FastifyInstance, name: string) {
+  const { id, apiKey } = await createApplication(db, name);
+  const headers = { authorization: `Bearer ${apiKey}` };
+
+  return {
+    id,
+    get: (url: string) => app.inject({ method: 'GET', url, headers }),
+    post: (url: string, payload: object) => app.inject({ method: 'POST', url, headers, payload }),
+    patch: (url: string, payload: object) => app.inject({ method: 'PATCH', url, headers, payload }),
+  };
 }

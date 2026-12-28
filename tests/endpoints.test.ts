@@ -1,13 +1,10 @@
 import type { FastifyInstance } from 'fastify';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { createApplication } from '../src/auth/applications.ts';
-import { buildTestApp } from './app.ts';
+import { buildTestApp, createClient, type Client } from './app.ts';
 import { db } from './db.ts';
 
 const VALID = { url: 'https://transportadora.com/avisos', eventTypes: ['order.paid'] };
 const UNKNOWN_ID = '01a2bcf4-883c-71fb-97cd-b63574179a6c';
-
-type Client = Awaited<ReturnType<typeof createClient>>;
 
 let app: FastifyInstance;
 let loja: Client;
@@ -15,24 +12,11 @@ let outra: Client;
 
 beforeEach(async () => {
   app = buildTestApp();
-  loja = await createClient('Loja');
-  outra = await createClient('Outra');
+  loja = await createClient(app, 'Loja');
+  outra = await createClient(app, 'Outra');
 });
 
 afterEach(() => app.close());
-
-/** Uma aplicação e as chamadas feitas com a chave dela. */
-async function createClient(name: string) {
-  const { id, apiKey } = await createApplication(db, name);
-  const headers = { authorization: `Bearer ${apiKey}` };
-
-  return {
-    id,
-    get: (url: string) => app.inject({ method: 'GET', url, headers }),
-    post: (url: string, payload: object) => app.inject({ method: 'POST', url, headers, payload }),
-    patch: (url: string, payload: object) => app.inject({ method: 'PATCH', url, headers, payload }),
-  };
-}
 
 describe('POST /endpoints', () => {
   it('cadastra o destino ativo e devolve o segredo', async () => {

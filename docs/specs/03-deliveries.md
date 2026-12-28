@@ -28,6 +28,7 @@ src/deliveries/queue.ts        fila do BullMQ
 src/worker.ts                  sobe o worker
 src/server.ts, src/app.ts      + fila
 scripts/receiver.ts            destino de teste, que confere a assinatura
+tests/app.ts                   + uma aplicação de teste com as suas chamadas
 tests/queue.ts                 fila dos testes
 ```
 
@@ -48,7 +49,7 @@ tests/queue.ts                 fila dos testes
 - `data` usa o tipo `json` do PostgreSQL, e não `jsonb`: o `jsonb` recusa o caractere `\u0000`, que é JSON válido, e a API responderia 500. O serviço não faz buscas dentro do conteúdo.
 - `deliveries` tem o par `(event_id, endpoint_id)` único.
 
-- [ ] Testes em `tests/events.test.ts`:
+- [x] Testes em `tests/events.test.ts`:
 
 ```ts
 it('cria uma entrega por destino ativo que escuta o tipo', async () => {
@@ -62,9 +63,9 @@ it('cria uma entrega por destino ativo que escuta o tipo', async () => {
 });
 ```
 
-- [ ] Mais: sem destino responde 202 com `deliveries: []`; `data` com acento, lista aninhada e `\u0000` volta igual no `GET`; tipo inválido, `data` que não é objeto e corpo sem `data` respondem 400; corpo grande demais, 413; evento de outra aplicação, 404; sem chave, 401.
-- [ ] Rodar e ver falhar. Implementar, com exemplo no Swagger.
-- [ ] Commit: `feat: recebimento de eventos`.
+- [x] Mais: sem destino responde 202 com `deliveries: []`; `data` com acento, lista aninhada e `\u0000` volta igual no `GET`; tipo inválido, `data` que não é objeto e corpo sem `data` respondem 400; corpo grande demais, 413; evento de outra aplicação, 404; sem chave, 401.
+- [x] Rodar e ver falhar. Implementar, com exemplo no Swagger.
+- [x] Commit: `feat: recebimento de eventos`.
 
 ## Tarefa 2: assinar e enviar
 
