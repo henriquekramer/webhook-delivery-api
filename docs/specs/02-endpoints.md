@@ -36,7 +36,7 @@ tests/app.ts                      monta a API dos testes, com o banco
 
 - A chave é `whk_` mais 32 bytes aleatórios em base64url. O hash é SHA-256 em hexadecimal.
 
-- [ ] Testes em `tests/applications.test.ts`:
+- [x] Testes em `tests/applications.test.ts`:
 
 ```ts
 it('guarda só o hash da chave', async () => {
@@ -53,10 +53,10 @@ it('gera uma chave diferente a cada vez', () => {
 });
 ```
 
-- [ ] Rodar e ver falhar. Implementar.
-- [ ] `scripts/create-app.ts`, chamado por `npm run app:create -- "Loja do João"`: mostra o id e a chave, com o aviso de que ela não será exibida de novo. Sem nome, mostra como usar e termina com código 1. Incluir `scripts` no `tsconfig.json`.
-- [ ] Verificar: rodar o script e conferir no banco que só o hash foi gravado.
-- [ ] Commit: `feat: criação de aplicação com API key`.
+- [x] Rodar e ver falhar. Implementar.
+- [x] `scripts/create-app.ts`, chamado por `npm run app:create -- "Loja do João"`: mostra o id e a chave, com o aviso de que ela não será exibida de novo. Sem nome, mostra como usar e termina com código 1. Incluir `scripts` no `tsconfig.json`.
+- [x] Verificar: rodar o script e conferir no banco que só o hash foi gravado.
+- [x] Commit: `feat: criação de aplicação com API key`.
 
 ## Tarefa 2: exigir a API key
 
