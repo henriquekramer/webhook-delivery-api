@@ -7,8 +7,11 @@ Serviço de entrega de webhooks com Fastify, Prisma, PostgreSQL e BullMQ. Leia [
 - Node 24 roda `.ts` direto, **sem build**: imports relativos terminam em `.ts`, tipos com `import type`, nada de `enum` ou `namespace`.
 - Código e rotas em inglês; mensagens de erro e documentação em português.
 - `buildApp()` monta a API sem abrir porta. Cada teste cria a própria instância e usa `app.inject()`.
-- `process.env` só é lido em `src/server.ts`, que o entrega ao `loadEnv`, e em `prisma.config.ts`. Nova variável: atualizar `.env.example`.
+- `process.env` só é lido em `src/server.ts`, que o entrega ao `loadEnv`, em `prisma.config.ts` e em `scripts/`. Nova variável: atualizar `.env.example`.
 - Rotas em plugins `FastifyPluginAsyncZod`, um `routes.ts` por pasta, registrados no `buildApp` depois do `registerDocs`. Toda rota declara o schema da entrada e o da resposta: campo não declarado na resposta não é enviado.
+- Rotas protegidas entram no escopo do `requireApiKey`, em `src/app.ts`. Rota aberta fica fora dele e declara `security: []`. Quem chama está em `request.application`.
+- Toda consulta de rota protegida filtra por `applicationId`, inclusive na atualização. Recurso de outra aplicação responde o mesmo 404 de um que não existe.
+- Segredo e API key aparecem só na criação. Consultas usam `select` sem o segredo, e erro vai para o log pelo `toLoggableError`.
 - Erro previsto: `throw new AppError(status, code, message)`. Qualquer outro vira 500 genérico na resposta e vai completo para o log.
 - Prisma fixo na versão 7. Mudou o `schema.prisma`: `npm run db:migrate -- --name <nome>` e `npm run db:generate`. O `src/generated/` fica fora do Git.
 - Testes em `tests/`, com o Docker aberto. Quem usa o banco importa `db` de `tests/db.ts`, que esvazia as tabelas antes de cada teste.

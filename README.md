@@ -4,7 +4,7 @@ Serviço que recebe eventos de um sistema e os entrega por HTTP às URLs cadastr
 
 Uma loja, por exemplo, envia `order.paid` uma vez. O serviço avisa o estoque, a nota fiscal e a transportadora, e insiste com quem estiver fora do ar.
 
-> **Em construção.** A base está pronta: banco, validação, erros e documentação. Ainda não há rotas para cadastrar destinos nem enviar eventos. O que vem a seguir está nas [fases do desenho](docs/DESIGN.md#fases).
+> **Em construção.** Já é possível criar aplicações e cadastrar destinos. O envio de eventos ainda não existe. O que vem a seguir está nas [fases do desenho](docs/DESIGN.md#fases).
 
 ## Stack
 
@@ -26,6 +26,36 @@ npm run dev
 A API responde em `http://127.0.0.1:3000/health`, e a documentação das rotas abre em `http://127.0.0.1:3000/docs`.
 
 Para parar o banco, `docker compose down`. Os dados continuam guardados; `docker compose down -v` os apaga.
+
+## Primeiro destino
+
+Cada sistema que usa o serviço é uma **aplicação**, identificada por uma API key. Crie a sua:
+
+```sh
+npm run app:create -- "Loja do João"
+```
+
+A chave aparece só desta vez. Com ela, cadastre a URL que vai receber os eventos:
+
+```sh
+API_KEY=whk_...
+
+curl http://127.0.0.1:3000/endpoints \
+  -H "Authorization: Bearer $API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{ "url": "https://transportadora.com/avisos", "eventTypes": ["order.paid"] }'
+```
+
+A resposta traz o `secret`, que o destino usará para conferir a assinatura das entregas. Ele também aparece só desta vez: se for perdido, cadastre o destino de novo e desative o antigo.
+
+```sh
+curl -X PATCH http://127.0.0.1:3000/endpoints/ID_DO_DESTINO \
+  -H "Authorization: Bearer $API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{ "active": false }'
+```
+
+As outras rotas estão em `/docs`. Use o botão **Authorize** para informar a chave.
 
 ## Variáveis de ambiente
 
@@ -75,6 +105,7 @@ Toda resposta de erro tem o mesmo formato. `details` aparece quando há campos i
 | ---------------------- | ----------------------------------------- |
 | `npm run dev`          | Sobe a API e reinicia a cada mudança      |
 | `npm start`            | Sobe a API sem reiniciar nem ler o `.env` |
+| `npm run app:create`   | Cria uma aplicação e mostra a API key     |
 | `npm test`             | Roda os testes                            |
 | `npm run typecheck`    | Confere os tipos                          |
 | `npm run lint`         | Procura problemas no código               |

@@ -2,7 +2,7 @@ import type { FastifyPluginAsyncZod } from '@fastify/type-provider-zod';
 import type { FastifyInstance } from 'fastify';
 import { afterEach, beforeEach, expect, it } from 'vitest';
 import { z } from 'zod';
-import { buildApp } from '../src/app.ts';
+import { buildTestApp } from './app.ts';
 
 /** Rotas que só existem neste teste. */
 const probeRoutes: FastifyPluginAsyncZod = async (app) => {
@@ -32,7 +32,7 @@ const VALID = { email: 'a@b.co', kid: { n: 1 } };
 let app: FastifyInstance;
 
 beforeEach(() => {
-  app = buildApp();
+  app = buildTestApp();
   app.register(probeRoutes);
 });
 

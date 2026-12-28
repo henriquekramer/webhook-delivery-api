@@ -1,7 +1,8 @@
 import { Writable } from 'node:stream';
 import type { FastifyInstance } from 'fastify';
 import { afterEach, beforeEach, expect, it } from 'vitest';
-import { buildApp } from '../src/app.ts';
+import { buildTestApp } from './app.ts';
+import { db } from './db.ts';
 
 let app: FastifyInstance;
 let logs: { level: number; err?: { message: string } }[];
@@ -17,7 +18,7 @@ beforeEach(() => {
     },
   });
 
-  app = buildApp({ logger: { stream } });
+  app = buildTestApp({ logger: { stream } });
   app.post('/echo', async (request) => request.body);
   app.get('/boom', async () => {
     throw new Error('senha do banco');
@@ -60,6 +61,21 @@ it('erro inesperado vai completo para o log, e não para a resposta', async () =
   expect(logs.filter((log) => log.level === ERROR_LEVEL).map((log) => log.err?.message)).toEqual([
     'senha do banco',
   ]);
+});
+
+it('bug em uma chamada ao Prisma vai para o log sem os valores enviados', async () => {
+  app.get('/prisma-bug', async () => {
+    // O TypeScript impediria o campo desconhecido sem o cast.
+    const data = { name: 'Loja', apiKeyHash: 'valor-sigiloso', unknown: 1 } as never;
+    return db.application.create({ data });
+  });
+
+  const res = await app.inject({ method: 'GET', url: '/prisma-bug' });
+  const [log] = logs.filter((entry) => entry.level === ERROR_LEVEL);
+
+  expect(res.statusCode).toBe(500);
+  expect(log?.err?.message).toContain('Unknown argument `unknown`');
+  expect(JSON.stringify(logs)).not.toContain('valor-sigiloso');
 });
 
 it('erro de quem chamou não vai para o log como erro', async () => {

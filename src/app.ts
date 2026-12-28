@@ -5,15 +5,21 @@ import Fastify, {
   type FastifyRequest,
   type FastifyServerOptions,
 } from 'fastify';
+import { requireApiKey } from './auth/require-api-key.ts';
 import { registerDocs } from './docs.ts';
+import { endpointRoutes } from './endpoints/routes.ts';
 import { AppError } from './errors/app-error.ts';
 import { toErrorResponse } from './errors/error-response.ts';
+import { toLoggableError } from './errors/loggable-error.ts';
+import type { PrismaClient } from './generated/client.ts';
 import { healthRoutes } from './health/routes.ts';
 
+export type BuildAppOptions = { db: PrismaClient; logger?: FastifyServerOptions['logger'] };
+
 /** Monta a API sem abrir porta. Cada chamada devolve uma instância nova. */
-export function buildApp(options: FastifyServerOptions = {}): FastifyInstance {
+export function buildApp({ db, logger = false }: BuildAppOptions): FastifyInstance {
   const app = Fastify({
-    ...options,
+    logger,
     // Uma URL malformada falha antes das rotas e não passa pelo setErrorHandler.
     frameworkErrors: handleError,
   });
@@ -30,13 +36,19 @@ export function buildApp(options: FastifyServerOptions = {}): FastifyInstance {
   registerDocs(app);
   app.register(healthRoutes);
 
+  // Tudo o que for registrado aqui dentro exige a API key.
+  app.register(async (scope) => {
+    requireApiKey(scope, db);
+    scope.register(endpointRoutes, { db });
+  });
+
   return app;
 }
 
 function handleError(error: unknown, request: FastifyRequest, reply: FastifyReply): void {
   const { status, body } = toErrorResponse(error);
 
-  if (status >= 500) request.log.error(error);
+  if (status >= 500) request.log.error(toLoggableError(error));
 
   reply.code(status).send(body);
 }
