@@ -98,11 +98,11 @@ it('recusa NODE_ENV desconhecido', () => {
 
 ## Tarefa 3: PostgreSQL local e README
 
-- [ ] `docker-compose.yml` com o serviço `postgres`: imagem `postgres:18-alpine`, banco `webhooks`, porta 5432 só em `127.0.0.1`, volume nomeado `postgres-data` em `/var/lib/postgresql` e healthcheck com `pg_isready`.
-- [ ] Verificar: `docker compose up -d --wait` termina sem erro. Criar uma tabela pelo `psql`, rodar `docker compose down` e `up` de novo, confirmar que ela continua lá e apagá-la.
-- [ ] `README.md`: o que é o projeto, stack, como rodar, scripts e link para o desenho.
-- [ ] Verificar de novo o comando completo da tarefa 1.
-- [ ] Commit: `chore: postgres local e README`. Push e PR para `main`.
+- [x] `docker-compose.yml` com o serviço `postgres`: imagem `postgres:18-alpine`, banco `webhooks`, porta 5432 só em `127.0.0.1`, volume nomeado `postgres-data` em `/var/lib/postgresql` e healthcheck com `pg_isready`.
+- [x] Verificar: `docker compose up -d --wait` termina sem erro. Criar uma tabela pelo `psql`, rodar `docker compose down` e `up` de novo, confirmar que ela continua lá e apagá-la.
+- [x] `README.md`: o que é o projeto, stack, como rodar, scripts e link para o desenho.
+- [x] Verificar de novo o comando completo da tarefa 1.
+- [x] Commit: `chore: postgres local e README`. Push e PR para `main`.
 
 ---
 
