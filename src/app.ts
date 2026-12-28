@@ -1,3 +1,4 @@
+import { serializerCompiler, validatorCompiler } from '@fastify/type-provider-zod';
 import Fastify, {
   type FastifyInstance,
   type FastifyReply,
@@ -6,6 +7,7 @@ import Fastify, {
 } from 'fastify';
 import { AppError } from './errors/app-error.ts';
 import { toErrorResponse } from './errors/error-response.ts';
+import { healthRoutes } from './health/routes.ts';
 
 /** Monta a API sem abrir porta. Cada chamada devolve uma instância nova. */
 export function buildApp(options: FastifyServerOptions = {}): FastifyInstance {
@@ -15,12 +17,16 @@ export function buildApp(options: FastifyServerOptions = {}): FastifyInstance {
     frameworkErrors: handleError,
   });
 
+  // Por padrão, o Fastify valida com JSON Schema; assim ele passa a usar o Zod.
+  app.setValidatorCompiler(validatorCompiler);
+  app.setSerializerCompiler(serializerCompiler);
+
   app.setErrorHandler(handleError);
   app.setNotFoundHandler((request, reply) =>
     handleError(new AppError(404, 'NOT_FOUND', 'Rota não encontrada.'), request, reply),
   );
 
-  app.get('/health', async () => ({ status: 'ok' }));
+  app.register(healthRoutes);
 
   return app;
 }

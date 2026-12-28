@@ -23,6 +23,7 @@
     "db:studio": "node --env-file-if-exists=.env node_modules/prisma/build/index.js studio"
   },
   "dependencies": {
+    "@fastify/type-provider-zod": "^1.0.4",
     "@prisma/adapter-pg": "^7.10.1",
     "@prisma/client": "^7.10.1",
     "fastify": "^5.12.10",

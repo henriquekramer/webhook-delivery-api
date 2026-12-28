@@ -1,3 +1,4 @@
+import { hasZodFastifySchemaValidationErrors } from '@fastify/type-provider-zod';
 import { Prisma } from '../generated/client.ts';
 import { AppError, type ErrorDetail } from './app-error.ts';
 
@@ -42,6 +43,14 @@ function toAppError(error: unknown): AppError {
     return PRISMA_ERRORS[error.code] ?? INTERNAL_ERROR;
   }
 
+  if (hasZodFastifySchemaValidationErrors(error)) {
+    const details = error.validation.map(({ instancePath, message }) => ({
+      path: toFieldPath(instancePath),
+      message: message ?? 'Invalid input',
+    }));
+    return new AppError(400, 'VALIDATION_ERROR', 'Dados inválidos.', details);
+  }
+
   if (isFastifyError(error)) {
     const known = FASTIFY_ERRORS[error.code];
     if (known) return known;
@@ -52,6 +61,11 @@ function toAppError(error: unknown): AppError {
   }
 
   return INTERNAL_ERROR;
+}
+
+/** De `/kid/n` para `kid.n`. O corpo inteiro (`/`) vira texto vazio. */
+function toFieldPath(instancePath: string): string {
+  return instancePath.split('/').filter(Boolean).join('.');
 }
 
 /** Só o código `FST_` garante a origem: erros de outras bibliotecas também têm `statusCode`. */

@@ -115,8 +115,8 @@ it('não vaza a mensagem de um erro inesperado', () => {
 **Consome:** `toErrorResponse`.
 **Produz:** rotas como plugins `FastifyPluginAsyncZod`; `healthRoutes`, em `src/health/routes.ts`.
 
-- [ ] Instalar `@fastify/type-provider-zod`.
-- [ ] Testes em `tests/validation.test.ts`, com uma rota que só existe no teste. O corpo tem `email` e `kid: { n: inteiro }`, e a resposta declara só `ok`:
+- [x] Instalar `@fastify/type-provider-zod`.
+- [x] Testes em `tests/validation.test.ts`, com uma rota que só existe no teste. O corpo tem `email` e `kid: { n: inteiro }`, e a resposta declara só `ok`:
 
 ```ts
 it('responde 400 com o caminho de cada campo inválido', async () => {
@@ -133,10 +133,10 @@ it('não envia campo que a resposta não declara', async () => {
 });
 ```
 
-- [ ] Mais dois: requisição sem corpo responde 400 com `VALIDATION_ERROR`; resposta fora do formato declarado responde 500 com `INTERNAL_ERROR`.
-- [ ] Rodar e ver falhar.
-- [ ] Implementar os compiladores do Zod no `buildApp`, a linha `VALIDATION_ERROR` em `toErrorResponse` e mover `/health` para um plugin, com o formato da resposta declarado.
-- [ ] Commit: `feat: validação com Zod`.
+- [x] Mais dois: requisição sem corpo responde 400 com `VALIDATION_ERROR`; resposta fora do formato declarado responde 500 com `INTERNAL_ERROR`.
+- [x] Rodar e ver falhar.
+- [x] Implementar os compiladores do Zod no `buildApp`, a linha `VALIDATION_ERROR` em `toErrorResponse` e mover `/health` para um plugin, com o formato da resposta declarado.
+- [x] Commit: `feat: validação com Zod`.
 
 ## Tarefa 4: Swagger
 
