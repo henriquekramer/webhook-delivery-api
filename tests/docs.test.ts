@@ -1,11 +1,11 @@
 import type { FastifyInstance } from 'fastify';
 import { afterEach, beforeEach, expect, it } from 'vitest';
-import { buildApp } from '../src/app.ts';
+import { buildTestApp } from './app.ts';
 
 let app: FastifyInstance;
 
 beforeEach(() => {
-  app = buildApp();
+  app = buildTestApp();
 });
 
 afterEach(() => app.close());

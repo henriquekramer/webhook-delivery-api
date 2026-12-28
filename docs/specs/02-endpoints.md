@@ -66,7 +66,7 @@ it('gera uma chave diferente a cada vez', () => {
 - A chave vem em `Authorization: Bearer <chave>`. É conferida no `onRequest`, antes de ler e validar o corpo.
 - Sem cabeçalho, com formato errado ou com chave desconhecida, a resposta é a mesma: 401, `UNAUTHORIZED`, "API key ausente ou inválida.", com o cabeçalho `WWW-Authenticate: Bearer`.
 
-- [ ] Testes em `tests/auth.test.ts`, com uma rota que só existe no teste e devolve o nome da aplicação:
+- [x] Testes em `tests/auth.test.ts`, com uma rota que só existe no teste e devolve o nome da aplicação:
 
 ```ts
 it.each([
@@ -91,10 +91,10 @@ it('identifica a aplicação pela chave', async () => {
 });
 ```
 
-- [ ] Mais três: `/health`, `/docs` e `/docs/json` respondem 200 sem chave; corpo inválido sem chave responde 401, e não 400; a chave não aparece no log.
-- [ ] Rodar e ver falhar. Implementar.
-- [ ] `tests/app.ts` monta a API com o banco dos testes, e os testes existentes passam a usá-lo. `server.ts` entrega o banco ao `buildApp`.
-- [ ] Commit: `feat: autenticação por API key`.
+- [x] Mais três: `/health`, `/docs` e `/docs/json` respondem 200 sem chave; corpo inválido sem chave responde 401, e não 400; a chave não aparece no log.
+- [x] Rodar e ver falhar. Implementar.
+- [x] `tests/app.ts` monta a API com o banco dos testes, e os testes existentes passam a usá-lo. `server.ts` entrega o banco ao `buildApp`.
+- [x] Commit: `feat: autenticação por API key`.
 
 ## Tarefa 3: cadastrar e consultar destinos
 

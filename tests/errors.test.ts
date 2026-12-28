@@ -1,7 +1,7 @@
 import { Writable } from 'node:stream';
 import type { FastifyInstance } from 'fastify';
 import { afterEach, beforeEach, expect, it } from 'vitest';
-import { buildApp } from '../src/app.ts';
+import { buildTestApp } from './app.ts';
 
 let app: FastifyInstance;
 let logs: { level: number; err?: { message: string } }[];
@@ -17,7 +17,7 @@ beforeEach(() => {
     },
   });
 
-  app = buildApp({ logger: { stream } });
+  app = buildTestApp({ logger: { stream } });
   app.post('/echo', async (request) => request.body);
   app.get('/boom', async () => {
     throw new Error('senha do banco');

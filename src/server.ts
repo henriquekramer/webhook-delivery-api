@@ -18,6 +18,7 @@ const db = createDb(env.DATABASE_URL);
 await assertDbConnection(db);
 
 const app = buildApp({
+  db,
   // Texto legível em desenvolvimento; JSON, que as ferramentas de log leem, no resto.
   logger: env.NODE_ENV === 'development' ? { transport: { target: 'pino-pretty' } } : true,
 });
