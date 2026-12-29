@@ -1,5 +1,6 @@
 import { Writable } from 'node:stream';
 import type { FastifyInstance } from 'fastify';
+import { pino } from 'pino';
 import { afterEach, beforeEach, expect, it } from 'vitest';
 import { buildTestApp } from './app.ts';
 import { db } from './db.ts';
@@ -18,7 +19,7 @@ beforeEach(() => {
     },
   });
 
-  app = buildTestApp({ logger: { stream } });
+  app = buildTestApp({ log: pino(stream) });
   app.post('/echo', async (request) => request.body);
   app.get('/boom', async () => {
     throw new Error('senha do banco');

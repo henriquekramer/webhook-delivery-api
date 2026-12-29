@@ -1,4 +1,5 @@
 import type { FastifyPluginAsyncZod } from '@fastify/type-provider-zod';
+import type { DeliveryQueue } from '../deliveries/queue.ts';
 import { AppError } from '../errors/app-error.ts';
 import type { Prisma, PrismaClient } from '../generated/client.ts';
 import { createdEventResponse, createEventBody, eventParams, eventResponse } from './schemas.ts';
@@ -27,7 +28,12 @@ const toResponse = (event: EventWithDeliveries) => ({
   })),
 });
 
-export const eventRoutes: FastifyPluginAsyncZod<{ db: PrismaClient }> = async (app, { db }) => {
+type EventRoutesOptions = { db: PrismaClient; queue: DeliveryQueue };
+
+export const eventRoutes: FastifyPluginAsyncZod<EventRoutesOptions> = async (
+  app,
+  { db, queue },
+) => {
   app.post(
     '/events',
     {
@@ -58,6 +64,9 @@ export const eventRoutes: FastifyPluginAsyncZod<{ db: PrismaClient }> = async (a
         },
         select: eventFields,
       });
+
+      // Só depois de gravar: antes, o worker poderia procurar uma entrega que não existe.
+      await queue.enqueue(event.deliveries.map(({ id }) => id));
 
       return reply.code(202).send(toResponse(event));
     },

@@ -7,7 +7,7 @@ Serviço de entrega de webhooks com Fastify, Prisma, PostgreSQL e BullMQ. Leia [
 - Node 24 roda `.ts` direto, **sem build**: imports relativos terminam em `.ts`, tipos com `import type`, nada de `enum` ou `namespace`.
 - Código e rotas em inglês; mensagens de erro e documentação em português.
 - `buildApp()` monta a API sem abrir porta. Cada teste cria a própria instância e usa `app.inject()`.
-- `process.env` só é lido em `src/server.ts`, que o entrega ao `loadEnv`, em `prisma.config.ts` e em `scripts/`. Nova variável: atualizar `.env.example`.
+- `process.env` só é lido em `src/startup.ts`, que o entrega ao `loadEnv`, em `prisma.config.ts` e em `scripts/`. Nova variável: atualizar `.env.example`.
 - Rotas em plugins `FastifyPluginAsyncZod`, um `routes.ts` por pasta, registrados no `buildApp` depois do `registerDocs`. Toda rota declara o schema da entrada e o da resposta: campo não declarado na resposta não é enviado.
 - Rotas protegidas entram no escopo do `requireApiKey`, em `src/app.ts`. Rota aberta fica fora dele e declara `security: []`. Quem chama está em `request.application`.
 - Toda consulta de rota protegida filtra por `applicationId`, inclusive na atualização. Recurso de outra aplicação responde o mesmo 404 de um que não existe.

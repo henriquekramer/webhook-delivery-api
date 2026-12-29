@@ -1,11 +1,15 @@
 import type { FastifyInstance } from 'fastify';
 import { buildApp, type BuildAppOptions } from '../src/app.ts';
 import { createApplication } from '../src/auth/applications.ts';
+import type { DeliveryQueue } from '../src/deliveries/queue.ts';
 import { db } from './db.ts';
 
+// A maioria dos testes não precisa do Redis: as entregas ficam em `pending`.
+const noQueue: DeliveryQueue = { enqueue: async () => {}, close: async () => {} };
+
 /** A API com o banco dos testes. */
-export function buildTestApp(options: Omit<BuildAppOptions, 'db'> = {}) {
-  return buildApp({ db, ...options });
+export function buildTestApp(options: Partial<BuildAppOptions> = {}) {
+  return buildApp({ db, queue: noQueue, ...options });
 }
 
 export type Client = Awaited<ReturnType<typeof createClient>>;

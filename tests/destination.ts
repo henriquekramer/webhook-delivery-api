@@ -2,6 +2,7 @@ import { once } from 'node:events';
 import { createServer, type IncomingHttpHeaders } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { text } from 'node:stream/consumers';
+import { setTimeout } from 'node:timers/promises';
 
 export type Destination = Awaited<ReturnType<typeof startDestination>>;
 type Received = { path: string; headers: Record<string, string>; body: string };
@@ -16,6 +17,7 @@ export async function startDestination() {
 
     // Recebe, mas nunca responde.
     if (path === '/silent') return;
+    if (path === '/slow') await setTimeout(300);
 
     response.writeHead(Number(path.slice(1)) || 200, { location: '/redirected' }).end();
   });

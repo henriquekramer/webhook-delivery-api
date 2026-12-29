@@ -11,7 +11,7 @@
 ## Regras gerais
 
 - As das fases anteriores.
-- Dependências novas: `bullmq` 6 e `ioredis` 6, que o BullMQ 6 não traz mais junto. Só para testes e scripts: `standardwebhooks` e `@testcontainers/redis`.
+- Dependências novas: `bullmq` 6, `ioredis` 6, que o BullMQ 6 não traz mais junto, e `pino`, para a API e o worker usarem o mesmo log. Só para testes e scripts: `standardwebhooks` e `@testcontainers/redis`.
 - Redis 8 (`redis:8-alpine`), no `docker-compose.yml` e nos testes. Nova variável: `REDIS_URL`.
 - O log traz ids, status e código de erro. Nunca o conteúdo do evento, o segredo ou a URL do destino, que pode conter um token.
 
@@ -25,12 +25,13 @@ src/deliveries/signature.ts    assina o corpo
 src/deliveries/send.ts         faz o POST
 src/deliveries/deliver.ts      lê a entrega, envia e grava o resultado
 src/deliveries/queue.ts        fila do BullMQ
+src/deliveries/worker.ts       tira as entregas da fila
 src/worker.ts                  sobe o worker
+src/startup.ts                 início comum aos dois: configuração, log e banco
 src/server.ts, src/app.ts      + fila
 scripts/receiver.ts            destino de teste, que confere a assinatura
 tests/app.ts                   + uma aplicação de teste com as suas chamadas
 tests/destination.ts           destino dos testes, em uma porta livre
-tests/queue.ts                 fila dos testes
 ```
 
 ---
@@ -102,7 +103,7 @@ it.each([
 ## Tarefa 3: fila e worker
 
 **Consome:** `send`.
-**Produz:** `createDeliveryQueue(redisUrl: string, log): DeliveryQueue`, com `enqueue(ids: string[]): Promise<void>` e `close(): Promise<void>`; `deliver(db: PrismaClient, deliveryId: string): Promise<void>`; `createDeliveryWorker({ db, redisUrl, log }): Worker`; `buildApp({ db, queue, logger })`; `npm run dev:worker` e `npm run start:worker`.
+**Produz:** `createDeliveryQueue(redisUrl: string, log): DeliveryQueue`, com `enqueue(ids: string[]): Promise<void>` e `close(): Promise<void>`; `deliver(db: PrismaClient, deliveryId: string, log): Promise<void>`; `createDeliveryWorker({ db, redisUrl, log }): Worker`; `buildApp({ db, queue, log })`; `npm run dev:worker` e `npm run start:worker`.
 
 - A API enfileira **depois** de gravar no banco. Antes disso, o worker poderia procurar uma entrega que ainda não existe.
 - **Redis fora do ar não derruba a API.** `enqueue` nunca lança e espera no máximo 1 segundo; o BullMQ guarda o pedido e o envia quando o Redis volta. Se a API reiniciar nesse intervalo, a entrega fica `pending` até a varredura da fase 4.
@@ -112,9 +113,9 @@ it.each([
 - Corpo enviado: `{ "type", "timestamp", "data" }`, em que `timestamp` é a criação do evento.
 - O worker faz até 10 envios ao mesmo tempo. No `SIGTERM`, para de pegar entregas novas e espera as que estão em andamento.
 
-- [ ] Redis no `docker-compose.yml`, só em `127.0.0.1`; `REDIS_URL` no `env.ts` e no `.env.example`; Redis dos testes no `global-setup.ts`, iniciado junto com o PostgreSQL.
-- [ ] Testes de `deliver` em `tests/deliver.test.ts`: 200 vira `delivered`; 500 vira `failed`; os dois gravam `finishedAt`; destino desativado vira `failed` sem requisição; entrega já concluída não é enviada de novo; id desconhecido não lança.
-- [ ] Testes em `tests/queue.test.ts`:
+- [x] Redis no `docker-compose.yml`, só em `127.0.0.1`; `REDIS_URL` no `env.ts` e no `.env.example`; Redis dos testes no `global-setup.ts`, iniciado junto com o PostgreSQL.
+- [x] Testes de `deliver` em `tests/deliver.test.ts`: 200 vira `delivered`; 500 vira `failed`; os dois gravam `finishedAt`; destino desativado vira `failed` sem requisição; entrega já concluída não é enviada de novo; id desconhecido não lança.
+- [x] Testes em `tests/queue.test.ts`:
 
 ```ts
 it('leva o evento da API até o destino', async () => {
@@ -128,10 +129,10 @@ it('leva o evento da API até o destino', async () => {
 });
 ```
 
-- [ ] Mais: a mesma entrega enfileirada duas vezes é enviada uma; `POST /events` responde 202 em menos de 2 segundos com o Redis fora do ar; `close` do worker espera o envio em andamento; o job no Redis só contém o id; o log não traz conteúdo, segredo nem URL.
-- [ ] Rodar e ver falhar. Implementar.
-- [ ] Verificar com os programas de verdade: parar o Redis, enviar um evento, religar e ver a entrega chegar.
-- [ ] Commit: `feat: fila e worker de entregas`.
+- [x] Mais: a mesma entrega enfileirada duas vezes é enviada uma; `POST /events` responde 202 em menos de 2 segundos com o Redis fora do ar; `close` do worker espera o envio em andamento; o job no Redis só contém o id; o log não traz conteúdo, segredo nem URL.
+- [x] Rodar e ver falhar. Implementar.
+- [x] Verificar com os programas de verdade: parar o Redis, enviar um evento, religar e ver a entrega chegar.
+- [x] Commit: `feat: fila e worker de entregas`.
 
 ## Tarefa 4: destino de teste, README e PR
 
