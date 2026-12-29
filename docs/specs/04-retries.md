@@ -123,9 +123,9 @@ it('depois de cada falha, marca a próxima tentativa', async () => {
 - A API tenta gravar e, se o banco recusar a chave repetida, busca o original. Consultar antes de gravar falharia com dois pedidos simultâneos.
 - Sem o cabeçalho, nada muda: cada pedido cria um evento.
 
-- [ ] Testes em `tests/events.test.ts`: repetição devolve o mesmo `id` e o destino recebe um aviso só; campos em outra ordem contam como iguais; conteúdo diferente, 409; cinco pedidos simultâneos criam um evento; a mesma chave em outra aplicação cria outro; chave vazia ou longa demais, 400.
-- [ ] Rodar e ver falhar. Implementar, com o cabeçalho no Swagger.
-- [ ] Commit: `feat: Idempotency-Key`.
+- [x] Testes em `tests/events.test.ts`: repetição devolve o mesmo `id` e o destino recebe um aviso só; campos em outra ordem contam como iguais; conteúdo diferente, 409; cinco pedidos simultâneos criam um evento; a mesma chave em outra aplicação cria outro; chave vazia ou longa demais, 400.
+- [x] Rodar e ver falhar. Implementar, com o cabeçalho no Swagger.
+- [x] Commit: `feat: Idempotency-Key`.
 
 ## Tarefa 5: README e PR
 

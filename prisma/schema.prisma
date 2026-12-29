@@ -41,16 +41,19 @@ model Endpoint {
 
 /// Algo que aconteceu na aplicação, como um pedido pago.
 model Event {
-  id            String   @id @default(uuid(7)) @db.Uuid
-  applicationId String   @map("application_id") @db.Uuid
-  type          String
+  id             String   @id @default(uuid(7)) @db.Uuid
+  applicationId  String   @map("application_id") @db.Uuid
+  type           String
   /// json, e não jsonb, que recusa o caractere nulo, válido em JSON.
-  data          Json     @db.Json
-  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  data           Json     @db.Json
+  /// Escolhida por quem envia, para um pedido repetido não criar outro evento.
+  idempotencyKey String?  @map("idempotency_key")
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
 
   application Application @relation(fields: [applicationId], references: [id])
   deliveries  Delivery[]
 
+  @@unique([applicationId, idempotencyKey])
   @@map("events")
 }
 

@@ -27,8 +27,13 @@ export async function createClient(app: FastifyInstance, name: string) {
     id,
     headers,
     get: (url: string) => app.inject({ method: 'GET', url, headers }),
-    post: (url: string, payload?: object) =>
-      app.inject({ method: 'POST', url, headers, ...(payload && { payload }) }),
+    post: (url: string, payload?: object, extra: Record<string, string> = {}) =>
+      app.inject({
+        method: 'POST',
+        url,
+        headers: { ...headers, ...extra },
+        ...(payload && { payload }),
+      }),
     patch: (url: string, payload: object) => app.inject({ method: 'PATCH', url, headers, payload }),
   };
 }

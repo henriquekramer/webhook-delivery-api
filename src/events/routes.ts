@@ -1,8 +1,15 @@
+import { isDeepStrictEqual } from 'node:util';
 import type { FastifyPluginAsyncZod } from '@fastify/type-provider-zod';
 import type { DeliveryQueue } from '../deliveries/queue.ts';
 import { AppError } from '../errors/app-error.ts';
-import type { Prisma, PrismaClient } from '../generated/client.ts';
-import { createdEventResponse, createEventBody, eventParams, eventResponse } from './schemas.ts';
+import { Prisma, type PrismaClient } from '../generated/client.ts';
+import {
+  createdEventResponse,
+  createEventBody,
+  createEventHeaders,
+  eventParams,
+  eventResponse,
+} from './schemas.ts';
 
 const tags = ['Eventos'];
 const BODY_LIMIT = 256 * 1024;
@@ -42,6 +49,7 @@ export const eventRoutes: FastifyPluginAsyncZod<EventRoutesOptions> = async (
       schema: {
         tags,
         summary: 'Recebe um evento e cria uma entrega para cada destino que escuta o tipo',
+        headers: createEventHeaders,
         body: createEventBody,
         response: { 202: createdEventResponse },
       },
@@ -49,22 +57,33 @@ export const eventRoutes: FastifyPluginAsyncZod<EventRoutesOptions> = async (
     async (request, reply) => {
       const applicationId = request.application.id;
       const { type, data } = request.body;
+      const idempotencyKey = request.headers['idempotency-key'];
 
       const endpoints = await db.endpoint.findMany({
         where: { applicationId, active: true, eventTypes: { has: type } },
         select: { id: true },
       });
 
-      // O create aninhado é uma transação: grava o evento com todas as entregas, ou nada.
-      const event = await db.event.create({
-        data: {
-          applicationId,
-          type,
-          data: data as Prisma.InputJsonObject,
-          deliveries: { create: endpoints.map(({ id }) => ({ endpointId: id })) },
-        },
-        select: eventFields,
-      });
+      let event: EventWithDeliveries;
+      try {
+        // O create aninhado é uma transação: grava o evento com todas as entregas, ou nada.
+        event = await db.event.create({
+          data: {
+            applicationId,
+            type,
+            data: data as Prisma.InputJsonObject,
+            ...(idempotencyKey && { idempotencyKey }),
+            deliveries: { create: endpoints.map(({ id }) => ({ endpointId: id })) },
+          },
+          select: eventFields,
+        });
+      } catch (error) {
+        // Quem decide se a chave é nova é o banco: consultar antes falharia com dois pedidos juntos.
+        if (!idempotencyKey || !isUniqueViolation(error)) throw error;
+
+        const original = await findOriginal(db, applicationId, idempotencyKey, { type, data });
+        return reply.code(202).send(toResponse(original));
+      }
 
       // Só depois de gravar: antes, o worker poderia procurar uma entrega que não existe.
       await queue.enqueue(event.deliveries.map(({ id }) => id));
@@ -96,3 +115,32 @@ export const eventRoutes: FastifyPluginAsyncZod<EventRoutesOptions> = async (
     },
   );
 };
+
+const isUniqueViolation = (error: unknown) =>
+  error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002';
+
+/** O evento que já usou a chave. Recusa se o pedido de agora for diferente do primeiro. */
+async function findOriginal(
+  db: PrismaClient,
+  applicationId: string,
+  idempotencyKey: string,
+  sent: { type: string; data: unknown },
+): Promise<EventWithDeliveries> {
+  const { data, ...original } = await db.event.findUniqueOrThrow({
+    where: { applicationId_idempotencyKey: { applicationId, idempotencyKey } },
+    select: { ...eventFields, data: true },
+  });
+
+  // Passa pelo JSON para comparar com o que o banco devolve. A ordem dos campos não importa.
+  const sentData: unknown = JSON.parse(JSON.stringify(sent.data));
+
+  if (original.type !== sent.type || !isDeepStrictEqual(data, sentData)) {
+    throw new AppError(
+      409,
+      'IDEMPOTENCY_CONFLICT',
+      'Esta Idempotency-Key já foi usada em um evento diferente.',
+    );
+  }
+
+  return original;
+}

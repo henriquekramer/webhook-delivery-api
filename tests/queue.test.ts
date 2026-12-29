@@ -74,6 +74,19 @@ it('leva o evento da API até o destino', async () => {
   expect(destination.received).toHaveLength(1);
 });
 
+it('avisa o destino uma vez só quando o evento chega repetido', async () => {
+  startWorker();
+  await createEndpoint();
+  const send = () => loja.post('/events', EVENT, { 'idempotency-key': 'pedido-42-pago' });
+
+  const { id } = (await send()).json();
+  await vi.waitFor(async () => expect(await statusOf(id)).toBe('delivered'), 5000);
+  await send();
+
+  await vi.waitFor(async () => expect(await redis.getJobs()).toEqual([]), 5000);
+  expect(destination.received).toHaveLength(1);
+});
+
 it('tenta de novo sozinho até o destino voltar', async () => {
   startWorker([200, 200]);
   await createEndpoint('/recovers');
