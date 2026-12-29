@@ -12,7 +12,7 @@ const eventFields = {
   type: true,
   createdAt: true,
   deliveries: {
-    select: { id: true, endpointId: true, status: true, finishedAt: true },
+    select: { id: true, endpointId: true, status: true, finishedAt: true, nextAttemptAt: true },
     orderBy: { id: 'asc' },
   },
 } satisfies Prisma.EventSelect;
@@ -25,6 +25,7 @@ const toResponse = (event: EventWithDeliveries) => ({
   deliveries: event.deliveries.map((delivery) => ({
     ...delivery,
     finishedAt: delivery.finishedAt?.toISOString() ?? null,
+    nextAttemptAt: delivery.nextAttemptAt?.toISOString() ?? null,
   })),
 });
 

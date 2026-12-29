@@ -49,6 +49,7 @@ describe('POST /events', () => {
           endpointId,
           status: 'pending',
           finishedAt: null,
+          nextAttemptAt: expect.stringMatching(/^\d{4}-\d\d-\d\dT.*Z$/),
         })),
       ),
     );

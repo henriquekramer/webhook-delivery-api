@@ -18,6 +18,7 @@ export const createdEventResponse = z.object({
       endpointId: z.uuid(),
       status: z.enum(['pending', 'delivered', 'failed']),
       finishedAt: z.iso.datetime().nullable(),
+      nextAttemptAt: z.iso.datetime().nullable(),
     }),
   ),
 });

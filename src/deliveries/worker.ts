@@ -1,4 +1,4 @@
-import { Worker } from 'bullmq';
+import { DelayedError, Worker } from 'bullmq';
 import type { FastifyBaseLogger } from 'fastify';
 import { toLoggableError } from '../errors/loggable-error.ts';
 import type { PrismaClient } from '../generated/client.ts';
@@ -7,13 +7,32 @@ import { logRedisError, QUEUE_NAME, type DeliveryJob } from './queue.ts';
 
 const CONCURRENCY = 10;
 
-type WorkerOptions = { db: PrismaClient; redisUrl: string; log: FastifyBaseLogger };
+type WorkerOptions = {
+  db: PrismaClient;
+  redisUrl: string;
+  log: FastifyBaseLogger;
+  /** Esperas entre as tentativas. Só os testes informam. */
+  retryDelaysMs?: number[];
+};
 
-/** Tira entregas da fila e as envia, até dez ao mesmo tempo. */
-export function createDeliveryWorker({ db, redisUrl, log }: WorkerOptions): Worker<DeliveryJob> {
+/** Tira entregas da fila e as envia, até dez ao mesmo tempo. As que falham voltam mais tarde. */
+export function createDeliveryWorker({
+  db,
+  redisUrl,
+  log,
+  retryDelaysMs,
+}: WorkerOptions): Worker<DeliveryJob> {
   const worker = new Worker<DeliveryJob>(
     QUEUE_NAME,
-    (job) => deliver(db, job.data.deliveryId, log),
+    async (job, token) => {
+      const nextAttemptAt = await deliver(db, job.data.deliveryId, log, retryDelaysMs);
+      if (!nextAttemptAt) return;
+
+      // Guarda o mesmo job até a hora. O token prova que o lock dele é deste worker.
+      await job.moveToDelayed(nextAttemptAt.getTime(), token);
+      // Avisa o BullMQ que o job foi adiado, para não o dar por concluído nem por falho.
+      throw new DelayedError();
+    },
     { connection: { url: redisUrl }, concurrency: CONCURRENCY },
   );
 

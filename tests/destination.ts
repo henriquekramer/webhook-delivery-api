@@ -7,7 +7,10 @@ import { setTimeout } from 'node:timers/promises';
 export type Destination = Awaited<ReturnType<typeof startDestination>>;
 type Received = { path: string; headers: Record<string, string>; body: string };
 
-/** Destino de verdade, em uma porta livre. Responde com o status da URL: `/500` devolve 500. */
+/**
+ * Destino de verdade, em uma porta livre. Responde com o status da URL: `/500` devolve 500.
+ * O `/recovers` falha na primeira requisição e aceita as seguintes.
+ */
 export async function startDestination() {
   const received: Received[] = [];
 
@@ -19,7 +22,10 @@ export async function startDestination() {
     if (path === '/silent') return;
     if (path === '/slow') await setTimeout(300);
 
-    response.writeHead(Number(path.slice(1)) || 200, { location: '/redirected' }).end();
+    const failing = path === '/recovers' && received.length === 1;
+    const status = failing ? 503 : Number(path.slice(1)) || 200;
+
+    response.writeHead(status, { location: '/redirected' }).end();
   });
 
   server.listen(0, '127.0.0.1');

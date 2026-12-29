@@ -38,14 +38,35 @@ async function createDelivery(path = '/', active = true) {
   });
 }
 
-const find = (id: string) => db.delivery.findUniqueOrThrow({ where: { id } });
+const find = (id: string) =>
+  db.delivery.findUniqueOrThrow({
+    where: { id },
+    include: { attempts: { orderBy: { number: 'asc' } } },
+  });
+
+/** Adianta a próxima tentativa, para o teste não esperar. */
+const makeDue = (id: string) =>
+  db.delivery.update({ where: { id }, data: { nextAttemptAt: new Date() } });
 
 it('envia o evento e marca a entrega como feita', async () => {
   const { id, event } = await createDelivery();
 
-  await deliver(db, id, log);
+  expect(await deliver(db, id, log)).toBeNull();
 
-  expect(await find(id)).toMatchObject({ status: 'delivered', finishedAt: expect.any(Date) });
+  expect(await find(id)).toMatchObject({
+    status: 'delivered',
+    finishedAt: expect.any(Date),
+    nextAttemptAt: null,
+    attempts: [
+      {
+        number: 1,
+        responseStatus: 200,
+        error: null,
+        durationMs: expect.any(Number),
+        attemptedAt: expect.any(Date),
+      },
+    ],
+  });
   const [request] = destination.received;
   expect(request?.headers['webhook-id']).toBe(event.id);
   expect(JSON.parse(request!.body)).toEqual({
@@ -55,20 +76,83 @@ it('envia o evento e marca a entrega como feita', async () => {
   });
 });
 
-it('marca como falha quando o destino responde com erro', async () => {
-  const { id } = await createDelivery('/500');
+it('espera mais a cada falha e desiste depois da quinta tentativa', async () => {
+  const { id, event } = await createDelivery('/500');
 
-  await deliver(db, id, log);
+  for (const minutes of [1, 5, 30, 120]) {
+    const next = await deliver(db, id, log);
 
-  expect(await find(id)).toMatchObject({ status: 'failed', finishedAt: expect.any(Date) });
+    expect((next!.getTime() - Date.now()) / 60_000).toBeCloseTo(minutes, 1);
+    expect(await find(id)).toMatchObject({
+      status: 'pending',
+      nextAttemptAt: next,
+      finishedAt: null,
+    });
+    await makeDue(id);
+  }
+
+  expect(await deliver(db, id, log)).toBeNull();
+
+  const delivery = await find(id);
+  expect(delivery).toMatchObject({
+    status: 'failed',
+    nextAttemptAt: null,
+    finishedAt: expect.any(Date),
+  });
+  expect(delivery.attempts.map(({ number, responseStatus }) => [number, responseStatus])).toEqual(
+    [1, 2, 3, 4, 5].map((number) => [number, 500]),
+  );
+  // É pelo id repetido que o destino reconhece o mesmo aviso.
+  expect(destination.received.map(({ headers }) => headers['webhook-id'])).toEqual(
+    Array(5).fill(event.id),
+  );
 });
 
-it('não envia para um destino desativado depois do evento', async () => {
-  const { id } = await createDelivery('/', false);
+it('termina quando o destino volta', async () => {
+  const { id } = await createDelivery('/recovers');
 
   await deliver(db, id, log);
+  await makeDue(id);
+  await deliver(db, id, log);
 
-  expect(await find(id)).toMatchObject({ status: 'failed', finishedAt: expect.any(Date) });
+  const delivery = await find(id);
+  expect(delivery.status).toBe('delivered');
+  expect(delivery.attempts.map(({ responseStatus }) => responseStatus)).toEqual([503, 200]);
+});
+
+it('registra o motivo quando o destino não responde', async () => {
+  const { id } = await createDelivery();
+  await destination.close();
+
+  await deliver(db, id, log);
+  destination = await startDestination();
+
+  expect((await find(id)).attempts).toMatchObject([
+    { responseStatus: null, error: 'ECONNREFUSED' },
+  ]);
+});
+
+it('não envia antes da hora marcada', async () => {
+  const { id } = await createDelivery('/500');
+  const next = await deliver(db, id, log);
+
+  expect(await deliver(db, id, log)).toEqual(next);
+
+  expect(destination.received).toHaveLength(1);
+  expect((await find(id)).attempts).toHaveLength(1);
+});
+
+it('desiste sem enviar quando o destino foi desativado', async () => {
+  const { id } = await createDelivery('/', false);
+
+  expect(await deliver(db, id, log)).toBeNull();
+
+  expect(await find(id)).toMatchObject({
+    status: 'failed',
+    finishedAt: expect.any(Date),
+    nextAttemptAt: null,
+    attempts: [{ number: 1, responseStatus: null, error: 'ENDPOINT_DISABLED', durationMs: 0 }],
+  });
   expect(destination.received).toHaveLength(0);
 });
 
@@ -76,13 +160,13 @@ it('não envia de novo uma entrega concluída', async () => {
   const { id } = await createDelivery();
 
   await deliver(db, id, log);
-  await deliver(db, id, log);
+  expect(await deliver(db, id, log)).toBeNull();
 
   expect(destination.received).toHaveLength(1);
 });
 
 it('ignora uma entrega que não existe', async () => {
-  await deliver(db, UNKNOWN_ID, log);
+  expect(await deliver(db, UNKNOWN_ID, log)).toBeNull();
 
   expect(destination.received).toHaveLength(0);
 });

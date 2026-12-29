@@ -55,7 +55,7 @@ src/worker.ts, src/server.ts   + varredura; encerramento com limite
 - Se o job rodar antes de `next_attempt_at`, `deliver` não envia e devolve esse horário. Acontece quando o worker cai entre gravar a tentativa e adiar o job.
 - `GET /events/:id` passa a mostrar `nextAttemptAt` em cada entrega.
 
-- [ ] Testes em `tests/deliver.test.ts`:
+- [x] Testes em `tests/deliver.test.ts`:
 
 ```ts
 it('depois de cada falha, marca a próxima tentativa', async () => {
@@ -73,10 +73,10 @@ it('depois de cada falha, marca a próxima tentativa', async () => {
 });
 ```
 
-- [ ] Mais: o histórico traz as cinco tentativas numeradas, com status, erro e duração; um destino que volta na segunda tentativa termina como `delivered` com duas; o `webhook-id` é igual em todas; job adiantado não envia; destino desativado registra `ENDPOINT_DISABLED`.
-- [ ] Em `tests/queue.test.ts`, com esperas curtas passadas a `createDeliveryWorker`: um destino que falha uma vez e volta recebe o aviso sem ninguém agir, e o job sai do Redis no fim.
-- [ ] Rodar e ver falhar. Implementar.
-- [ ] Commit: `feat: novas tentativas e histórico`.
+- [x] Mais: o histórico traz as cinco tentativas numeradas, com status, erro e duração; um destino que volta na segunda tentativa termina como `delivered` com duas; o `webhook-id` é igual em todas; job adiantado não envia; destino desativado registra `ENDPOINT_DISABLED`.
+- [x] Em `tests/queue.test.ts`, com esperas curtas passadas a `createDeliveryWorker`: um destino que falha uma vez e volta recebe o aviso sem ninguém agir, e o job sai do Redis no fim.
+- [x] Rodar e ver falhar. Implementar.
+- [x] Commit: `feat: novas tentativas e histórico`.
 
 ## Tarefa 2: varredura e encerramento
 

@@ -66,13 +66,24 @@ describe('o resultado do envio', () => {
     [404, false],
     [500, false],
   ])('status %i: sucesso %s', async (status, ok) => {
-    expect(await sendTo(`/${status}`)).toEqual({ ok, status, error: null });
+    expect(await sendTo(`/${status}`)).toEqual({
+      ok,
+      status,
+      error: null,
+      durationMs: expect.any(Number),
+    });
     // Uma requisição só: o 302 não foi seguido.
     expect(destination.received).toHaveLength(1);
   });
 
   it('desiste do destino que não responde a tempo', async () => {
-    expect(await sendTo('/silent', 200)).toEqual({ ok: false, status: null, error: 'TIMEOUT' });
+    const { durationMs, ...result } = await sendTo('/silent', 200);
+
+    expect(result).toEqual({ ok: false, status: null, error: 'TIMEOUT' });
+    expect(durationMs).toBeGreaterThanOrEqual(190);
+    expect(durationMs).toBeLessThan(2000);
+    // A coluna do banco é um inteiro.
+    expect(Number.isInteger(durationMs)).toBe(true);
   });
 
   it('devolve o código quando não consegue conectar', async () => {
@@ -83,12 +94,18 @@ describe('o resultado do envio', () => {
       ok: false,
       status: null,
       error: 'ECONNREFUSED',
+      durationMs: expect.any(Number),
     });
   });
 
   it('não lança erro quando o domínio não existe', async () => {
     const result = await send({ url: 'http://nao-existe.invalid', secret, id: 'evento-1', body });
 
-    expect(result).toEqual({ ok: false, status: null, error: expect.stringMatching(/^E[A-Z_]+$/) });
+    expect(result).toEqual({
+      ok: false,
+      status: null,
+      error: expect.stringMatching(/^E[A-Z_]+$/),
+      durationMs: expect.any(Number),
+    });
   });
 });
