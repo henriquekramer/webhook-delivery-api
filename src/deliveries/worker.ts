@@ -4,8 +4,11 @@ import { toLoggableError } from '../errors/loggable-error.ts';
 import type { PrismaClient } from '../generated/client.ts';
 import { deliver } from './deliver.ts';
 import { logRedisError, QUEUE_NAME, type DeliveryJob } from './queue.ts';
+import { finishesWithin } from './time-limit.ts';
 
 const CONCURRENCY = 10;
+/** Mais que os 10 segundos que um envio pode levar. */
+const STOP_TIMEOUT_MS = 15_000;
 
 type WorkerOptions = {
   db: PrismaClient;
@@ -43,4 +46,12 @@ export function createDeliveryWorker({
   );
 
   return worker;
+}
+
+/**
+ * Para de pegar entregas novas e espera as que estão em andamento. Com o Redis fora do ar, essa
+ * espera não teria fim. Diz se o worker terminou dentro do limite.
+ */
+export function stopWorker(worker: Worker, limitMs = STOP_TIMEOUT_MS): Promise<boolean> {
+  return finishesWithin(limitMs, worker.close());
 }
