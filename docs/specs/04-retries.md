@@ -25,6 +25,7 @@ src/deliveries/send.ts         + duração do envio
 src/deliveries/worker.ts       adia o job até a próxima tentativa
 src/deliveries/queue.ts        + add, que espera o Redis; encerramento com limite
 src/deliveries/sweep.ts        devolve à fila as entregas que ficaram de fora
+src/deliveries/time-limit.ts   espera uma promessa só até um limite
 src/deliveries/schemas.ts      schemas das consultas
 src/deliveries/routes.ts       GET /deliveries, GET /deliveries/:id e POST /deliveries/:id/retry
 src/events/routes.ts           + Idempotency-Key
@@ -89,11 +90,12 @@ it('depois de cada falha, marca a próxima tentativa', async () => {
 
 **Correção da fase 3:** se o Redis cai depois de conectado e há um pedido esperando por ele, `queue.close()` não termina, e a API não encerra no `SIGTERM`. O mesmo ocorre no worker com um envio em andamento. O encerramento passa a ter limite: 1 segundo na fila da API, seguido de `disconnect()`, e 15 segundos no worker, mais que os 10 de um envio.
 
-- [ ] Teste do encerramento, com um Redis próprio que é parado no meio. Ver falhar e corrigir. Commit: `fix: encerramento com o Redis fora do ar`.
-- [ ] Testes em `tests/sweep.test.ts`: entrega vencida e fora da fila volta e é entregue; não toca nas concluídas, nas futuras nem nas que venceram há menos de 1 minuto; a que já está na fila não é duplicada nem adiantada.
-- [ ] Rodar e ver falhar. Implementar.
-- [ ] Verificar com os programas de verdade: apagar o Redis com entregas pendentes, subir outro vazio e ver as entregas saírem.
-- [ ] Commit: `feat: varredura de entregas pendentes`.
+- [x] Teste do encerramento, com um caminho próprio até o Redis, cortado no meio. Ver falhar e corrigir.
+- [x] Commit: `fix: encerramento com o Redis fora do ar`.
+- [x] Testes em `tests/sweep.test.ts`: entrega vencida e fora da fila volta e é entregue; não toca nas concluídas, nas futuras nem nas que venceram há menos de 1 minuto; a que já está na fila não é duplicada nem adiantada.
+- [x] Rodar e ver falhar. Implementar.
+- [x] Verificar com os programas de verdade: apagar o Redis com entregas pendentes, subir outro vazio e ver as entregas saírem.
+- [x] Commit: `feat: varredura de entregas pendentes`.
 
 ## Tarefa 3: consultas e reenvio
 

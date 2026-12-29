@@ -72,6 +72,8 @@ model Delivery {
   attempts DeliveryAttempt[]
 
   @@unique([eventId, endpointId])
+  /// A varredura busca as pendentes atrasadas a cada minuto.
+  @@index([status, nextAttemptAt])
   @@map("deliveries")
 }
 
