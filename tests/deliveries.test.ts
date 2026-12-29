@@ -1,7 +1,7 @@
 import type { FastifyInstance } from 'fastify';
 import { pino } from 'pino';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { deliver } from '../src/deliveries/deliver.ts';
+import { deliver as deliverWith } from '../src/deliveries/deliver.ts';
 import type { DeliveryQueue } from '../src/deliveries/queue.ts';
 import type { DeliveryStatus } from '../src/generated/client.ts';
 import { buildTestApp, createClient, type Client } from './app.ts';
@@ -12,6 +12,10 @@ const log = pino({ level: 'silent' });
 const EVENT = { type: 'order.paid', data: { orderId: 42 } };
 const UNKNOWN_ID = '01a2bcf4-883c-71fb-97cd-b63574179a6c';
 const ISO_DATE = /^\d{4}-\d\d-\d\dT.*Z$/;
+
+/** Os destinos dos testes ficam nesta máquina. */
+const deliver = (id: string, retryDelaysMs?: number[]) =>
+  deliverWith(db, id, log, { allowPrivate: true, ...(retryDelaysMs && { retryDelaysMs }) });
 
 const enqueue = vi.fn<DeliveryQueue['enqueue']>(async () => {});
 
@@ -52,7 +56,7 @@ const setStatus = (id: string, status: DeliveryStatus) =>
 
 /** Gasta as cinco tentativas, sem as esperas entre elas. */
 async function failFiveTimes(id: string) {
-  for (let i = 0; i < 5; i++) await deliver(db, id, log, [0, 0, 0, 0]);
+  for (let i = 0; i < 5; i++) await deliver(id, [0, 0, 0, 0]);
 }
 
 const idsOf = (res: { json: () => { items: { id: string }[] } }) =>
@@ -165,8 +169,8 @@ describe('GET /deliveries/:id', () => {
   it('mostra a entrega com as tentativas, da primeira para a última', async () => {
     await createEndpoint(loja, '/recovers');
     const [id] = await sendEvent();
-    await deliver(db, id!, log, [0]);
-    await deliver(db, id!, log, [0]);
+    await deliver(id!, [0]);
+    await deliver(id!, [0]);
 
     const res = await loja.get(`/deliveries/${id}`);
 
@@ -216,13 +220,13 @@ describe('POST /deliveries/:id/retry', () => {
     expect(enqueue.mock.calls).toEqual([[[id]]]);
 
     // Ciclo novo: a sexta falha volta a esperar 1 minuto, como a primeira.
-    const next = await deliver(db, id!, log);
+    const next = await deliver(id!);
     expect((next!.getTime() - Date.now()) / 60_000).toBeCloseTo(1, 1);
 
     // O destino foi corrigido: vale a URL de agora, e não a de quando o evento chegou.
     await loja.patch(`/endpoints/${endpointId}`, { url: destination.url });
     await db.delivery.update({ where: { id }, data: { nextAttemptAt: new Date() } });
-    await deliver(db, id!, log);
+    await deliver(id!);
 
     const { status, attempts } = (await loja.get(`/deliveries/${id}`)).json();
     expect(status).toBe('delivered');

@@ -1,12 +1,15 @@
 import { pino } from 'pino';
 import { afterEach, beforeEach, expect, it } from 'vitest';
 import { createApplication } from '../src/auth/applications.ts';
-import { deliver } from '../src/deliveries/deliver.ts';
+import { deliver as deliverWith } from '../src/deliveries/deliver.ts';
 import { db } from './db.ts';
 import { startDestination, type Destination } from './destination.ts';
 
 const log = pino({ level: 'silent' });
 const UNKNOWN_ID = '01a2bcf4-883c-71fb-97cd-b63574179a6c';
+
+/** Os destinos dos testes ficam nesta máquina. */
+const deliver = (id: string) => deliverWith(db, id, log, { allowPrivate: true });
 
 let destination: Destination;
 
@@ -51,7 +54,7 @@ const makeDue = (id: string) =>
 it('envia o evento e marca a entrega como feita', async () => {
   const { id, event } = await createDelivery();
 
-  expect(await deliver(db, id, log)).toBeNull();
+  expect(await deliver(id)).toBeNull();
 
   expect(await find(id)).toMatchObject({
     status: 'delivered',
@@ -80,7 +83,7 @@ it('espera mais a cada falha e desiste depois da quinta tentativa', async () => 
   const { id, event } = await createDelivery('/500');
 
   for (const minutes of [1, 5, 30, 120]) {
-    const next = await deliver(db, id, log);
+    const next = await deliver(id);
 
     expect((next!.getTime() - Date.now()) / 60_000).toBeCloseTo(minutes, 1);
     expect(await find(id)).toMatchObject({
@@ -91,7 +94,7 @@ it('espera mais a cada falha e desiste depois da quinta tentativa', async () => 
     await makeDue(id);
   }
 
-  expect(await deliver(db, id, log)).toBeNull();
+  expect(await deliver(id)).toBeNull();
 
   const delivery = await find(id);
   expect(delivery).toMatchObject({
@@ -111,9 +114,9 @@ it('espera mais a cada falha e desiste depois da quinta tentativa', async () => 
 it('termina quando o destino volta', async () => {
   const { id } = await createDelivery('/recovers');
 
-  await deliver(db, id, log);
+  await deliver(id);
   await makeDue(id);
-  await deliver(db, id, log);
+  await deliver(id);
 
   const delivery = await find(id);
   expect(delivery.status).toBe('delivered');
@@ -124,7 +127,7 @@ it('registra o motivo quando o destino não responde', async () => {
   const { id } = await createDelivery();
   await destination.close();
 
-  await deliver(db, id, log);
+  await deliver(id);
   destination = await startDestination();
 
   expect((await find(id)).attempts).toMatchObject([
@@ -134,9 +137,9 @@ it('registra o motivo quando o destino não responde', async () => {
 
 it('não envia antes da hora marcada', async () => {
   const { id } = await createDelivery('/500');
-  const next = await deliver(db, id, log);
+  const next = await deliver(id);
 
-  expect(await deliver(db, id, log)).toEqual(next);
+  expect(await deliver(id)).toEqual(next);
 
   expect(destination.received).toHaveLength(1);
   expect((await find(id)).attempts).toHaveLength(1);
@@ -145,7 +148,7 @@ it('não envia antes da hora marcada', async () => {
 it('desiste sem enviar quando o destino foi desativado', async () => {
   const { id } = await createDelivery('/', false);
 
-  expect(await deliver(db, id, log)).toBeNull();
+  expect(await deliver(id)).toBeNull();
 
   expect(await find(id)).toMatchObject({
     status: 'failed',
@@ -159,14 +162,26 @@ it('desiste sem enviar quando o destino foi desativado', async () => {
 it('não envia de novo uma entrega concluída', async () => {
   const { id } = await createDelivery();
 
-  await deliver(db, id, log);
-  expect(await deliver(db, id, log)).toBeNull();
+  await deliver(id);
+  expect(await deliver(id)).toBeNull();
 
   expect(destination.received).toHaveLength(1);
 });
 
 it('ignora uma entrega que não existe', async () => {
-  expect(await deliver(db, UNKNOWN_ID, log)).toBeNull();
+  expect(await deliver(UNKNOWN_ID)).toBeNull();
 
+  expect(destination.received).toHaveLength(0);
+});
+
+it('por padrão, não envia para endereço interno, e tenta de novo como em outra falha', async () => {
+  const { id } = await createDelivery();
+
+  expect(await deliverWith(db, id, log)).toEqual(expect.any(Date));
+
+  expect(await find(id)).toMatchObject({
+    status: 'pending',
+    attempts: [{ responseStatus: null, error: 'BLOCKED_ADDRESS' }],
+  });
   expect(destination.received).toHaveLength(0);
 });

@@ -2,7 +2,7 @@ import { DelayedError, Worker } from 'bullmq';
 import type { FastifyBaseLogger } from 'fastify';
 import { toLoggableError } from '../errors/loggable-error.ts';
 import type { PrismaClient } from '../generated/client.ts';
-import { deliver } from './deliver.ts';
+import { deliver, type DeliverOptions } from './deliver.ts';
 import { logRedisError, QUEUE_NAME, type DeliveryJob } from './queue.ts';
 import { finishesWithin } from './time-limit.ts';
 
@@ -10,12 +10,10 @@ const CONCURRENCY = 10;
 /** Mais que os 10 segundos que um envio pode levar. */
 const STOP_TIMEOUT_MS = 15_000;
 
-type WorkerOptions = {
+type WorkerOptions = DeliverOptions & {
   db: PrismaClient;
   redisUrl: string;
   log: FastifyBaseLogger;
-  /** Esperas entre as tentativas. Só os testes informam. */
-  retryDelaysMs?: number[];
 };
 
 /** Tira entregas da fila e as envia, até dez ao mesmo tempo. As que falham voltam mais tarde. */
@@ -23,12 +21,12 @@ export function createDeliveryWorker({
   db,
   redisUrl,
   log,
-  retryDelaysMs,
+  ...options
 }: WorkerOptions): Worker<DeliveryJob> {
   const worker = new Worker<DeliveryJob>(
     QUEUE_NAME,
     async (job, token) => {
-      const nextAttemptAt = await deliver(db, job.data.deliveryId, log, retryDelaysMs);
+      const nextAttemptAt = await deliver(db, job.data.deliveryId, log, options);
       if (!nextAttemptAt) return;
 
       // Guarda o mesmo job até a hora. O token prova que o lock dele é deste worker.

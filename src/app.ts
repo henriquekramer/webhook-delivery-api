@@ -22,10 +22,17 @@ export type BuildAppOptions = {
   queue: DeliveryQueue;
   /** Sem ele, a API não registra nada, como na maioria dos testes. */
   log?: FastifyBaseLogger;
+  /** Aceita destinos na rede interna. Só em desenvolvimento e nos testes. */
+  allowPrivate?: boolean;
 };
 
 /** Monta a API sem abrir porta. Cada chamada devolve uma instância nova. */
-export function buildApp({ db, queue, log }: BuildAppOptions): FastifyInstance {
+export function buildApp({
+  db,
+  queue,
+  log,
+  allowPrivate = false,
+}: BuildAppOptions): FastifyInstance {
   const app = Fastify({
     ...(log && { loggerInstance: log }),
     // Uma URL malformada falha antes das rotas e não passa pelo setErrorHandler.
@@ -47,7 +54,7 @@ export function buildApp({ db, queue, log }: BuildAppOptions): FastifyInstance {
   // Tudo o que for registrado aqui dentro exige a API key.
   app.register(async (scope) => {
     requireApiKey(scope, db);
-    scope.register(endpointRoutes, { db });
+    scope.register(endpointRoutes, { db, allowPrivate });
     scope.register(eventRoutes, { db, queue });
     scope.register(deliveryRoutes, { db, queue });
   });

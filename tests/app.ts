@@ -11,9 +11,9 @@ const noQueue: DeliveryQueue = {
   close: async () => {},
 };
 
-/** A API com o banco dos testes. */
+/** A API com o banco dos testes. Aceita endereços internos: os destinos ficam nesta máquina. */
 export function buildTestApp(options: Partial<BuildAppOptions> = {}) {
-  return buildApp({ db, queue: noQueue, ...options });
+  return buildApp({ db, queue: noQueue, allowPrivate: true, ...options });
 }
 
 export type Client = Awaited<ReturnType<typeof createClient>>;

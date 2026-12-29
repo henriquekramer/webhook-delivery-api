@@ -52,7 +52,7 @@ afterAll(() => redis.close());
 
 /** Sem esperas informadas, uma falha encerra a entrega: a maioria dos testes não trata delas. */
 const startWorker = (retryDelaysMs: number[] = []) => {
-  worker = createDeliveryWorker({ db, redisUrl, log, retryDelaysMs });
+  worker = createDeliveryWorker({ db, redisUrl, log, allowPrivate: true, retryDelaysMs });
   return worker;
 };
 

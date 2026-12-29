@@ -40,20 +40,21 @@ scripts/encrypt-secrets.ts       cifra os segredos que já existem
 
 **O risco (SSRF):** a URL do destino é escolhida por quem usa a API, mas quem faz a requisição é o nosso worker, que está dentro da nossa rede. Um destino `http://169.254.169.254` leria as credenciais do servidor na AWS.
 
-**Produz:** `privateAddresses: BlockList`; `isPrivateHost(hostname): boolean`; `send(request, { timeoutMs, allowPrivate })`.
+**Produz:** `isPrivateAddress(ip): boolean`; `isPrivateUrl(url): boolean`; `send(request, { timeoutMs, allowPrivate })`.
 
-- O `send` troca o `fetch` pelo `request` de `node:http` e `node:https`, que aceita uma `net.BlockList`. O Node confere o IP depois do DNS e antes de conectar. O `fetch` só permitiria isso com mais uma dependência.
-- Testado no Node 24.23: `127.0.0.1`, `localhost`, um domínio público que aponta para `127.0.0.1`, `[::ffff:127.0.0.1]`, `2130706433`, `0x7f.1` e `0.0.0.0` são recusados com `ERR_IP_BLOCKED`; `example.com` passa.
+- O `send` troca o `fetch` pelo `request` de `node:http` e `node:https`, que aceita uma consulta ao DNS própria (`lookup`). Ela recusa o endereço interno, e a conexão usa o mesmo IP que foi conferido. Com um IP na URL não há consulta, então ele é conferido antes. O `fetch` só permitiria isso com mais uma dependência.
+- A opção `blockList` do Node foi descartada: ela funciona com HTTP, mas o HTTPS a ignora (Node 24.23).
+- Recusados nos testes, em HTTP e HTTPS: `127.0.0.1`, `localhost`, `[::ffff:127.0.0.1]` e um domínio público que aponta para `127.0.0.1`. Formas como `2130706433` e `0x7f.1` viram `127.0.0.1` ao ler a URL.
 - Faixas recusadas: esta máquina, redes privadas, link-local, CGNAT, multicast e reservadas, em IPv4 e IPv6, inclusive IPv4 embutido em IPv6.
 - No envio, o bloqueio vira `BLOCKED_ADDRESS` no histórico e segue as tentativas normais: pode ser um erro de DNS já corrigido.
 - No cadastro e na edição, um IP interno ou `localhost` responde 400 no campo `url`, para avisar cedo. O DNS não é consultado ali; quem garante é o envio.
 - `ALLOW_PRIVATE_ENDPOINTS=true` libera os endereços internos. Fica no `.env.example`, para o destino de teste funcionar em desenvolvimento.
 - O resto do `send` não muda: não segue redirecionamento, espera até 10 segundos e registra só o código do erro.
 
-- [ ] Testes em `tests/private-address.test.ts` e `tests/send.test.ts`: cada faixa, no primeiro e no último endereço; os vizinhos públicos passam; um nome que resolve para `127.0.0.1` é recusado e o destino não recebe nada; com a permissão, recebe. Os testes atuais do `send` continuam valendo.
-- [ ] Em `tests/endpoints.test.ts`: `POST` e `PATCH` com endereço interno respondem 400.
-- [ ] Rodar e ver falhar. Implementar.
-- [ ] Commit: `feat: recusa de endereços internos`.
+- [x] Testes em `tests/private-address.test.ts` e `tests/send.test.ts`: cada faixa, no primeiro e no último endereço; os vizinhos públicos passam; um nome que resolve para `127.0.0.1` é recusado e o destino não recebe nada; com a permissão, recebe. Os testes atuais do `send` continuam valendo.
+- [x] Em `tests/endpoints.test.ts`: `POST` e `PATCH` com endereço interno respondem 400.
+- [x] Rodar e ver falhar. Implementar.
+- [x] Commit: `feat: recusa de endereços internos`.
 
 ## Tarefa 2: segredos cifrados
 

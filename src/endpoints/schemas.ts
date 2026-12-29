@@ -3,7 +3,7 @@ import { z } from 'zod';
 const url = z
   .url({ protocol: /^https?$/ })
   .max(2048)
-  // O fetch recusa usuário e senha na URL, então toda entrega falharia.
+  // As consultas mostram a URL inteira, e a senha apareceria nelas.
   .refine((value) => {
     const parsed = URL.parse(value);
     return !parsed?.username && !parsed?.password;

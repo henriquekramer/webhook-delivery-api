@@ -11,6 +11,7 @@ it('usa os padrões quando só o obrigatório é informado', () => {
     HOST: '127.0.0.1',
     PORT: 3000,
     ...REQUIRED,
+    ALLOW_PRIVATE_ENDPOINTS: false,
   });
 });
 
@@ -43,6 +44,21 @@ it.each([undefined, '', 'localhost:6379', 'http://localhost:6379'])(
     expect(() => loadEnv({ ...REQUIRED, REDIS_URL })).toThrow(/REDIS_URL/);
   },
 );
+
+it.each([
+  ['true', true],
+  ['false', false],
+])('lê ALLOW_PRIVATE_ENDPOINTS=%s', (value, expected) => {
+  const env = loadEnv({ ...REQUIRED, ALLOW_PRIVATE_ENDPOINTS: value });
+
+  expect(env.ALLOW_PRIVATE_ENDPOINTS).toBe(expected);
+});
+
+it.each(['', 'sim', '2'])('recusa ALLOW_PRIVATE_ENDPOINTS=%j', (value) => {
+  expect(() => loadEnv({ ...REQUIRED, ALLOW_PRIVATE_ENDPOINTS: value })).toThrow(
+    /ALLOW_PRIVATE_ENDPOINTS/,
+  );
+});
 
 it('mostra todos os campos inválidos de uma vez', () => {
   expect(() => loadEnv({ PORT: 'abc', NODE_ENV: 'prod' })).toThrow(

@@ -62,7 +62,7 @@ it('devolve à fila a entrega que ficou de fora, e ela é enviada', async () => 
   expect(await sweep(db, queue, log)).toBe(1);
 
   expect(await queuedIds()).toEqual([id]);
-  const worker = createDeliveryWorker({ db, redisUrl, log });
+  const worker = createDeliveryWorker({ db, redisUrl, log, allowPrivate: true });
   await vi.waitFor(async () => {
     const { status } = await db.delivery.findUniqueOrThrow({ where: { id } });
     expect(status).toBe('delivered');

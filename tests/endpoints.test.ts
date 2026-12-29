@@ -185,3 +185,46 @@ describe('PATCH /endpoints/:id', () => {
     expect((await loja.patch(`/endpoints/${UNKNOWN_ID}`, { active: false })).statusCode).toBe(404);
   });
 });
+
+describe('endereços internos', () => {
+  const PRIVATE = [
+    'http://127.0.0.1:4000',
+    'http://localhost',
+    'http://169.254.169.254/latest/meta-data',
+    'http://[::1]',
+  ];
+
+  beforeEach(async () => {
+    await app.close();
+    app = buildTestApp({ allowPrivate: false });
+    loja = await createClient(app, 'Loja protegida');
+  });
+
+  it.each(PRIVATE)('recusa o cadastro de %s', async (url) => {
+    const res = await loja.post('/endpoints', { ...VALID, url });
+
+    expect(res.statusCode).toBe(400);
+    expect(res.json().error).toMatchObject({
+      code: 'VALIDATION_ERROR',
+      details: [{ path: 'url', message: expect.any(String) }],
+    });
+    expect(await db.endpoint.count()).toBe(0);
+  });
+
+  it.each(PRIVATE)('recusa trocar a URL para %s', async (url) => {
+    const { id } = (await loja.post('/endpoints', VALID)).json();
+
+    const res = await loja.patch(`/endpoints/${id}`, { url });
+
+    expect(res.statusCode).toBe(400);
+    expect(res.json().error.details).toEqual([{ path: 'url', message: expect.any(String) }]);
+    expect((await loja.get(`/endpoints/${id}`)).json().url).toBe(VALID.url);
+  });
+
+  it('continua aceitando endereço público e edição sem URL', async () => {
+    const created = await loja.post('/endpoints', VALID);
+    const edited = await loja.patch(`/endpoints/${created.json().id}`, { active: false });
+
+    expect([created.statusCode, edited.statusCode]).toEqual([201, 200]);
+  });
+});

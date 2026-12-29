@@ -2,6 +2,7 @@ import type { FastifyPluginAsyncZod } from '@fastify/type-provider-zod';
 import { z } from 'zod';
 import { AppError } from '../errors/app-error.ts';
 import type { Prisma, PrismaClient } from '../generated/client.ts';
+import { isPrivateUrl } from './private-address.ts';
 import {
   createdEndpointResponse,
   createEndpointBody,
@@ -29,9 +30,23 @@ const toResponse = (endpoint: PublicEndpoint) => ({
   createdAt: endpoint.createdAt.toISOString(),
 });
 
+/** Avisa cedo de um endereço que o envio recusaria. */
+function assertPublic(url: string): void {
+  if (!isPrivateUrl(url)) return;
+
+  throw new AppError(400, 'VALIDATION_ERROR', 'Dados inválidos.', [
+    { path: 'url', message: 'URL must not point to a private address' },
+  ]);
+}
+
 const notFound = () => new AppError(404, 'NOT_FOUND', 'Destino não encontrado.');
 
-export const endpointRoutes: FastifyPluginAsyncZod<{ db: PrismaClient }> = async (app, { db }) => {
+type EndpointRoutesOptions = { db: PrismaClient; allowPrivate: boolean };
+
+export const endpointRoutes: FastifyPluginAsyncZod<EndpointRoutesOptions> = async (
+  app,
+  { db, allowPrivate },
+) => {
   app.post(
     '/endpoints',
     {
@@ -43,6 +58,8 @@ export const endpointRoutes: FastifyPluginAsyncZod<{ db: PrismaClient }> = async
       },
     },
     async (request, reply) => {
+      if (!allowPrivate) assertPublic(request.body.url);
+
       const secret = generateSecret();
       const endpoint = await db.endpoint.create({
         data: { ...request.body, secret, applicationId: request.application.id },
@@ -107,6 +124,8 @@ export const endpointRoutes: FastifyPluginAsyncZod<{ db: PrismaClient }> = async
       },
     },
     async (request) => {
+      if (request.body.url && !allowPrivate) assertPublic(request.body.url);
+
       // Confere o dono e altera em um comando só. Volta uma lista, com um item ou nenhum.
       const [endpoint] = await db.endpoint.updateManyAndReturn({
         where: { id: request.params.id, applicationId: request.application.id },

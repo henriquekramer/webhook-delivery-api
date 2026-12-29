@@ -14,6 +14,13 @@ const ENDPOINT_DISABLED: SendResult = {
   durationMs: 0,
 };
 
+export type DeliverOptions = {
+  /** Permite destinos na rede interna. */
+  allowPrivate?: boolean;
+  /** Esperas entre as tentativas. Só os testes informam. */
+  retryDelaysMs?: number[];
+};
+
 /**
  * Tenta enviar uma entrega pendente e grava o resultado.
  * Devolve quando tentar de novo, ou `null` se não há mais o que fazer.
@@ -22,7 +29,7 @@ export async function deliver(
   db: PrismaClient,
   deliveryId: string,
   log: FastifyBaseLogger,
-  retryDelaysMs = RETRY_DELAYS_MS,
+  { allowPrivate = false, retryDelaysMs = RETRY_DELAYS_MS }: DeliverOptions = {},
 ): Promise<Date | null> {
   const delivery = await db.delivery.findUnique({
     where: { id: deliveryId, status: 'pending' },
@@ -44,16 +51,19 @@ export async function deliver(
   if (delivery.nextAttemptAt && delivery.nextAttemptAt > attemptedAt) return delivery.nextAttemptAt;
 
   const result = endpoint.active
-    ? await send({
-        url: endpoint.url,
-        secret: endpoint.secret,
-        id: event.id,
-        body: JSON.stringify({
-          type: event.type,
-          timestamp: event.createdAt.toISOString(),
-          data: event.data,
-        }),
-      })
+    ? await send(
+        {
+          url: endpoint.url,
+          secret: endpoint.secret,
+          id: event.id,
+          body: JSON.stringify({
+            type: event.type,
+            timestamp: event.createdAt.toISOString(),
+            data: event.data,
+          }),
+        },
+        { allowPrivate },
+      )
     : ENDPOINT_DISABLED;
 
   const number = delivery._count.attempts + 1;
