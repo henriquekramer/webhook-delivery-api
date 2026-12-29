@@ -134,6 +134,21 @@ it('apaga o job ao terminar, com sucesso ou não', async () => {
   }, 5000);
 });
 
+it('reenvia pela API uma entrega que falhou', async () => {
+  startWorker();
+  const { id: endpointId } = await createEndpoint('/500');
+  const { id, deliveries } = (await loja.post('/events', EVENT)).json();
+  await vi.waitFor(async () => {
+    expect(await statusOf(id)).toBe('failed');
+    expect(await redis.getJobs()).toEqual([]);
+  }, 5000);
+  await loja.patch(`/endpoints/${endpointId}`, { url: destination.url });
+
+  await loja.post(`/deliveries/${deliveries[0].id}/retry`);
+
+  await vi.waitFor(async () => expect(await statusOf(id)).toBe('delivered'), 5000);
+});
+
 it('ao encerrar, o worker termina o envio em andamento', async () => {
   const running = startWorker();
   await createEndpoint('/slow');

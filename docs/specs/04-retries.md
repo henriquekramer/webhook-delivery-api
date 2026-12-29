@@ -108,10 +108,10 @@ it('depois de cada falha, marca a próxima tentativa', async () => {
 - Nos outros estados, 409 `DELIVERY_NOT_FAILED`. Com o destino desativado, 409 `ENDPOINT_DISABLED`.
 - A mudança é um `UPDATE` que exige `status = 'failed'`: em dois pedidos simultâneos, só um passa.
 
-- [ ] Testes em `tests/deliveries.test.ts`: filtros, sozinhos e juntos; páginas sem repetir nem pular, mesmo com entregas novas no meio; `limit` e `cursor` inválidos respondem 400; entrega de outra aplicação não aparece na lista e responde 404 no detalhe e no reenvio; histórico na ordem.
-- [ ] Reenvio: a entrega é enviada e o histórico continua em 6; `pending` e `delivered` respondem 409; destino desativado, 409; dois pedidos simultâneos dão um 202 e um 409.
-- [ ] Rodar e ver falhar. Implementar, com exemplos no Swagger.
-- [ ] Commit: `feat: consulta e reenvio de entregas`.
+- [x] Testes em `tests/deliveries.test.ts`: filtros, sozinhos e juntos; páginas sem repetir nem pular, mesmo com entregas novas no meio; `limit` e `cursor` inválidos respondem 400; entrega de outra aplicação não aparece na lista e responde 404 no detalhe e no reenvio; histórico na ordem.
+- [x] Reenvio: a entrega é enviada e o histórico continua em 6; `pending` e `delivered` respondem 409; destino desativado, 409; dois pedidos simultâneos dão um 202 e um 409.
+- [x] Rodar e ver falhar. Implementar, com exemplos no Swagger.
+- [x] Commit: `feat: consulta e reenvio de entregas`.
 
 ## Tarefa 4: evento repetido
 
