@@ -50,8 +50,9 @@ afterEach(async () => {
 
 afterAll(() => redis.close());
 
-const startWorker = () => {
-  worker = createDeliveryWorker({ db, redisUrl, log });
+/** Sem esperas informadas, uma falha encerra a entrega: a maioria dos testes não trata delas. */
+const startWorker = (retryDelaysMs: number[] = []) => {
+  worker = createDeliveryWorker({ db, redisUrl, log, retryDelaysMs });
   return worker;
 };
 
@@ -71,6 +72,47 @@ it('leva o evento da API até o destino', async () => {
 
   await vi.waitFor(async () => expect(await statusOf(id)).toBe('delivered'), 5000);
   expect(destination.received).toHaveLength(1);
+});
+
+it('avisa o destino uma vez só quando o evento chega repetido', async () => {
+  startWorker();
+  await createEndpoint();
+  const send = () => loja.post('/events', EVENT, { 'idempotency-key': 'pedido-42-pago' });
+
+  const { id } = (await send()).json();
+  await vi.waitFor(async () => expect(await statusOf(id)).toBe('delivered'), 5000);
+  await send();
+
+  await vi.waitFor(async () => expect(await redis.getJobs()).toEqual([]), 5000);
+  expect(destination.received).toHaveLength(1);
+});
+
+it('tenta de novo sozinho até o destino voltar', async () => {
+  startWorker([200, 200]);
+  await createEndpoint('/recovers');
+
+  const { id } = (await loja.post('/events', EVENT)).json();
+
+  await vi.waitFor(() => expect(destination.received).toHaveLength(1), 5000);
+  expect(await statusOf(id)).toBe('pending');
+  await vi.waitFor(async () => expect(await statusOf(id)).toBe('delivered'), 5000);
+  expect(destination.received).toHaveLength(2);
+  await vi.waitFor(async () => expect(await redis.getJobs()).toEqual([]), 5000);
+});
+
+it('deixa o job adiado no Redis até a próxima tentativa', async () => {
+  startWorker([60_000]);
+  await createEndpoint('/500');
+  const { id, deliveries } = (await loja.post('/events', EVENT)).json();
+
+  await vi.waitFor(async () => expect(await redis.getDelayedCount()).toBe(1), 5000);
+
+  const { nextAttemptAt } = (await loja.get(`/events/${id}`)).json().deliveries[0];
+  const [job] = await redis.getDelayed();
+  expect(job!.id).toBe(deliveries[0].id);
+  expect(job!.timestamp + job!.delay).toBeCloseTo(Date.parse(nextAttemptAt), -3);
+  // Adiar não é erro do worker.
+  expect(logs).not.toContain('Erro no worker');
 });
 
 it('aceita eventos com o worker parado e entrega quando ele volta', async () => {
@@ -103,6 +145,21 @@ it('apaga o job ao terminar, com sucesso ou não', async () => {
     expect(await db.delivery.count({ where: { status: 'pending' } })).toBe(0);
     expect(await redis.getJobs()).toEqual([]);
   }, 5000);
+});
+
+it('reenvia pela API uma entrega que falhou', async () => {
+  startWorker();
+  const { id: endpointId } = await createEndpoint('/500');
+  const { id, deliveries } = (await loja.post('/events', EVENT)).json();
+  await vi.waitFor(async () => {
+    expect(await statusOf(id)).toBe('failed');
+    expect(await redis.getJobs()).toEqual([]);
+  }, 5000);
+  await loja.patch(`/endpoints/${endpointId}`, { url: destination.url });
+
+  await loja.post(`/deliveries/${deliveries[0].id}/retry`);
+
+  await vi.waitFor(async () => expect(await statusOf(id)).toBe('delivered'), 5000);
 });
 
 it('ao encerrar, o worker termina o envio em andamento', async () => {

@@ -4,7 +4,7 @@ Serviço que recebe eventos de um sistema e os entrega por HTTP às URLs cadastr
 
 Uma loja, por exemplo, envia `order.paid` uma vez. O serviço avisa o estoque, a nota fiscal e a transportadora, e insiste com quem estiver fora do ar.
 
-> **Em construção.** Os eventos já são entregues, com uma tentativa por destino. As novas tentativas e o histórico ainda não existem. O que vem a seguir está nas [fases do desenho](docs/DESIGN.md#fases).
+> **Em construção.** Ainda não publique o serviço: as URLs dos destinos não são verificadas, e os segredos ficam legíveis no banco. O que vem a seguir está nas [fases do desenho](docs/DESIGN.md#fases).
 
 ## Stack
 
@@ -82,8 +82,6 @@ curl http://127.0.0.1:3000/events/ID_DO_EVENTO \
   -H "Authorization: Bearer $API_KEY"
 ```
 
-Para ver uma entrega falhar, reinicie o destino com `npm run receiver -- whsec_... --status 500` e envie outro evento. Por enquanto, cada entrega é tentada uma vez só.
-
 Se você cadastrar o mesmo destino duas vezes, ele recebe dois avisos e recusa com 401 o que foi assinado com o segredo antigo. Desative o cadastro que sobrou:
 
 ```sh
@@ -94,6 +92,55 @@ curl -X PATCH http://127.0.0.1:3000/endpoints/ID_DO_DESTINO \
 ```
 
 As outras rotas estão em `/docs`. Use o botão **Authorize** para informar a chave.
+
+## Quando o destino falha
+
+O serviço tenta de novo sozinho, até cinco vezes:
+
+| Tentativa | Espera antes dela |
+| --------- | ----------------- |
+| 1         | nenhuma           |
+| 2         | 1 min             |
+| 3         | 5 min             |
+| 4         | 30 min            |
+| 5         | 2 h               |
+
+Para ver isso acontecer, pare o destino de teste com `Ctrl+C`, envie outro evento e liste as entregas que ainda não chegaram:
+
+```sh
+curl "http://127.0.0.1:3000/deliveries?status=pending" \
+  -H "Authorization: Bearer $API_KEY"
+```
+
+O `nextAttemptAt` mostra quando será a próxima tentativa. Suba o destino de novo, com o mesmo comando do passo 3: o evento chega em cerca de 1 minuto. Depois, use o `id` da entrega para ver cada tentativa, com a resposta ou o erro:
+
+```sh
+curl http://127.0.0.1:3000/deliveries/ID_DA_ENTREGA \
+  -H "Authorization: Bearer $API_KEY"
+```
+
+Para testar outras respostas do destino, use `npm run receiver -- whsec_... --status 500`.
+
+Depois da quinta falha, a entrega vira `failed`, e o serviço desiste. Com o destino corrigido, reenvie. São mais cinco tentativas, e o histórico continua:
+
+```sh
+curl -X POST http://127.0.0.1:3000/deliveries/ID_DA_ENTREGA/retry \
+  -H "Authorization: Bearer $API_KEY"
+```
+
+## Enviar sem medo de repetir
+
+Se a conexão cair antes da resposta, quem enviou não sabe se o evento foi aceito. Com uma `Idempotency-Key`, pode enviar de novo sem gerar outro aviso:
+
+```sh
+curl http://127.0.0.1:3000/events \
+  -H "Authorization: Bearer $API_KEY" \
+  -H "Content-Type: application/json" \
+  -H "Idempotency-Key: pedido-42-pago" \
+  -d '{ "type": "order.paid", "data": { "orderId": 42 } }'
+```
+
+A chave é um texto de até 255 caracteres, escolhido por quem envia. Repetir o comando devolve o evento original. A mesma chave com outro conteúdo responde 409.
 
 ## O que o destino recebe
 
@@ -109,7 +156,7 @@ Um `POST` no padrão [Standard Webhooks](https://www.standardwebhooks.com), com 
 | `webhook-timestamp` | Hora do envio, em segundos                                       |
 | `webhook-signature` | Assinatura do id, da hora e do corpo                             |
 
-Quem recebe deve conferir a assinatura com uma das bibliotecas do padrão, como em [`scripts/receiver.ts`](scripts/receiver.ts), e responder 2xx em até 10 segundos. Qualquer outra resposta conta como falha.
+Quem recebe deve conferir a assinatura com uma das bibliotecas do padrão, como em [`scripts/receiver.ts`](scripts/receiver.ts), e responder 2xx em até 10 segundos. Qualquer outra resposta conta como falha, inclusive 4xx, e o aviso é enviado de novo mais tarde. Um aviso também pode chegar repetido; nesse caso, o `webhook-id` é o mesmo.
 
 ## Variáveis de ambiente
 
@@ -121,7 +168,7 @@ Quem recebe deve conferir a assinatura com uma das bibliotecas do padrão, como 
 | `HOST`         | Endereço em que a API escuta          | `127.0.0.1`   |
 | `PORT`         | Porta da API                          | `3000`        |
 
-Com um valor inválido, ou com o PostgreSQL fora do ar, a API e o worker não sobem e mostram o motivo. Sem o Redis, a API continua aceitando eventos, e as entregas saem quando ele volta, desde que ela não reinicie nesse intervalo. Em container, `HOST` precisa ser `0.0.0.0`.
+Com um valor inválido, ou com o PostgreSQL fora do ar, a API e o worker não sobem e mostram o motivo. Sem o Redis, a API continua aceitando eventos, e as entregas saem quando ele volta, mesmo que volte vazio. Em container, `HOST` precisa ser `0.0.0.0`.
 
 ## Banco de dados
 

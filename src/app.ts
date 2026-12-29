@@ -7,6 +7,7 @@ import Fastify, {
 } from 'fastify';
 import { requireApiKey } from './auth/require-api-key.ts';
 import type { DeliveryQueue } from './deliveries/queue.ts';
+import { deliveryRoutes } from './deliveries/routes.ts';
 import { registerDocs } from './docs.ts';
 import { endpointRoutes } from './endpoints/routes.ts';
 import { AppError } from './errors/app-error.ts';
@@ -48,6 +49,7 @@ export function buildApp({ db, queue, log }: BuildAppOptions): FastifyInstance {
     requireApiKey(scope, db);
     scope.register(endpointRoutes, { db });
     scope.register(eventRoutes, { db, queue });
+    scope.register(deliveryRoutes, { db, queue });
   });
 
   return app;

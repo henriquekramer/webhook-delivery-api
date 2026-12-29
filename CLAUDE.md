@@ -14,6 +14,8 @@ Serviço de entrega de webhooks com Fastify, Prisma, PostgreSQL e BullMQ. Leia [
 - Toda consulta de rota protegida filtra por `applicationId`, inclusive na atualização. Recurso de outra aplicação responde o mesmo 404 de um que não existe.
 - Segredo e API key aparecem só na criação. Consultas usam `select` sem o segredo, e erro vai para o log pelo `toLoggableError`.
 - A fila só carrega ids de entrega, postos nela depois de gravar no banco. O PostgreSQL é a fonte da verdade; Redis fora do ar não pode derrubar a API.
+- O banco decide quando será a próxima tentativa (`next_attempt_at`), nunca o job. As opções `attempts` e `backoff` do BullMQ não são usadas. Entrega `pending` fora da fila é recuperada pela varredura, em `src/deliveries/sweep.ts`.
+- Quando dois pedidos podem disputar o mesmo registro, quem decide é o banco: `UPDATE` que exige o estado anterior ou índice único. Consultar antes não basta.
 - O log traz ids, status e código de erro. Nunca API key, segredo, conteúdo do evento ou URL do destino.
 - Erro previsto: `throw new AppError(status, code, message)`. Qualquer outro vira 500 genérico na resposta e vai completo para o log.
 - Prisma fixo na versão 7. Mudou o `schema.prisma`: `npm run db:migrate -- --name <nome>` e `npm run db:generate`. O `src/generated/` fica fora do Git.

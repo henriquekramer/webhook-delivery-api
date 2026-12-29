@@ -44,7 +44,7 @@ it('traz exemplos que a própria API aceita', async () => {
     paths[path][method].requestBody.content['application/json'].example;
 
   expect(createEndpointBody.parse(example('/endpoints', 'post'))).toEqual({
-    url: 'https://transportadora.com/avisos',
+    url: 'https://example.com/avisos',
     eventTypes: ['order.paid'],
   });
   // Só um campo: executar o exemplo sem editar não troca a URL nem os tipos do destino.

@@ -67,11 +67,12 @@ applications ──1:N── events ──1:N── deliveries ──1:N── d
 | `applications` | `id`, `name`, `api_key_hash` (único), `created_at` |
 | `endpoints` | `id`, `application_id`, `url`, `event_types` (lista), `secret`, `active`, `created_at` |
 | `events` | `id`, `application_id`, `type`, `data` (JSON), `idempotency_key` (opcional), `created_at` |
-| `deliveries` | `id`, `event_id`, `endpoint_id`, `status` (`pending`, `delivered`, `failed`), `created_at`, `finished_at` |
+| `deliveries` | `id`, `event_id`, `endpoint_id`, `status` (`pending`, `delivered`, `failed`), `next_attempt_at`, `cycle_attempts`, `created_at`, `finished_at` |
 | `delivery_attempts` | `id`, `delivery_id`, `number`, `response_status`, `error`, `duration_ms`, `attempted_at` |
 
 - Únicos: `(application_id, idempotency_key)` em `events`; `(event_id, endpoint_id)` em `deliveries`; `(delivery_id, number)` em `delivery_attempts`.
-- Os ids são UUID v7, que seguem a ordem de criação.
+- `pending` quer dizer que a entrega ainda vai ser tentada. `next_attempt_at` diz quando e fica nulo no fim. `cycle_attempts` conta as tentativas desde a criação ou o último reenvio; o total é o do histórico.
+- Os ids são UUID v7, que seguem a ordem de criação. A lista de entregas usa isso para paginar por cursor.
 
 ## Rotas
 
@@ -97,11 +98,11 @@ Não há rota para criar aplicação: isso é feito por `scripts/create-app.ts`,
 4. **Evento repetido:** com o mesmo `Idempotency-Key`, a API devolve o evento original e não entrega de novo. A mesma chave com outro conteúdo responde 409.
 5. **Entrega:** `POST` com o evento em JSON. Qualquer 2xx é sucesso. Outro status, erro de rede ou mais de 10 segundos é falha. Redirecionamento não é seguido.
 6. **Assinatura:** cabeçalhos `webhook-id`, `webhook-timestamp` e `webhook-signature`, no padrão Standard Webhooks (HMAC-SHA256).
-7. **Tentativas:** cinco no total, com esperas de 1 min, 5 min, 30 min e 2 h. Depois disso, `failed`.
+7. **Tentativas:** cinco no total, com esperas de 1 min, 5 min, 30 min e 2 h. Depois disso, `failed`. Toda falha é tentada de novo, inclusive 4xx: um 404 pode ser só um deploy do destino em andamento. O banco guarda o horário da próxima tentativa, e o Redis só acorda o worker na hora.
 8. **Pelo menos uma vez:** se o worker cair após o envio e antes de gravar o resultado, o destino recebe de novo. O `webhook-id` é igual em todas as tentativas, para ele reconhecer a repetição.
 9. **Reenvio manual:** só de entrega `failed`; nos outros casos, 409. Começa um novo ciclo, e a numeração das tentativas continua.
-10. **Destino desativado:** não recebe eventos novos. Entregas pendentes para ele terminam como `failed`.
-11. **Varredura:** a cada minuto, entregas `pending` que não estão na fila voltam para ela.
+10. **Destino desativado:** não recebe eventos novos. Entregas pendentes para ele terminam como `failed` na próxima tentativa, sem envio, com o motivo `ENDPOINT_DISABLED` no histórico.
+11. **Varredura:** a cada minuto, o worker devolve à fila as entregas `pending` atrasadas há mais de 1 minuto. As que já estão nela não são duplicadas. Usa um temporizador do Node, e não um job repetido, que se perderia junto com o Redis.
 12. **Erros:** formato único `{ error: { code, message, details } }`.
 13. **Logs:** nunca trazem chave, segredo ou conteúdo do evento.
 
@@ -123,7 +124,7 @@ Uma branch e um PR por fase. Cada uma começa com uma spec curta em `docs/specs/
 | 1. Fundação | Prisma, validação, formato de erro, Swagger, CI | Schema e migrations, type provider do Zod, Testcontainers |
 | 2. Destinos | API key e cadastro de destinos | Hooks e decorators do Fastify, relações no Prisma |
 | 3. Entrega | Receber evento, fila, worker e assinatura | Redis, BullMQ, transação, HMAC |
-| 4. Falhas | Novas tentativas, reenvio, idempotência, varredura e histórico | Backoff, jobs repetidos, concorrência |
+| 4. Falhas | Novas tentativas, reenvio, idempotência, varredura e histórico | Backoff, jobs adiados, concorrência |
 | 5. Proteção | SSRF, limites e segredos cifrados | Contadores no Redis, criptografia |
 | 6. Observabilidade | Caminho do evento da API até a entrega, métricas da fila | OpenTelemetry |
 | 7. Deploy | Imagem Docker e publicação na AWS, com alerta de custo | Dockerfile, AWS |

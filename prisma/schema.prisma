@@ -41,33 +41,61 @@ model Endpoint {
 
 /// Algo que aconteceu na aplicação, como um pedido pago.
 model Event {
-  id            String   @id @default(uuid(7)) @db.Uuid
-  applicationId String   @map("application_id") @db.Uuid
-  type          String
+  id             String   @id @default(uuid(7)) @db.Uuid
+  applicationId  String   @map("application_id") @db.Uuid
+  type           String
   /// json, e não jsonb, que recusa o caractere nulo, válido em JSON.
-  data          Json     @db.Json
-  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  data           Json     @db.Json
+  /// Escolhida por quem envia, para um pedido repetido não criar outro evento.
+  idempotencyKey String?  @map("idempotency_key")
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
 
   application Application @relation(fields: [applicationId], references: [id])
   deliveries  Delivery[]
 
+  @@unique([applicationId, idempotencyKey])
   @@map("events")
 }
 
 /// O envio de um evento a um destino.
 model Delivery {
-  id         String         @id @default(uuid(7)) @db.Uuid
-  eventId    String         @map("event_id") @db.Uuid
-  endpointId String         @map("endpoint_id") @db.Uuid
-  status     DeliveryStatus @default(pending)
-  createdAt  DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
-  finishedAt DateTime?      @map("finished_at") @db.Timestamptz(3)
+  id            String         @id @default(uuid(7)) @db.Uuid
+  eventId       String         @map("event_id") @db.Uuid
+  endpointId    String         @map("endpoint_id") @db.Uuid
+  status        DeliveryStatus @default(pending)
+  createdAt     DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
+  finishedAt    DateTime?      @map("finished_at") @db.Timestamptz(3)
+  /// Quando tentar de novo. Nulo depois que a entrega termina.
+  nextAttemptAt DateTime?      @default(now()) @map("next_attempt_at") @db.Timestamptz(3)
+  /// Tentativas do ciclo atual. O total é a contagem de `attempts`.
+  cycleAttempts Int            @default(0) @map("cycle_attempts")
 
-  event    Event    @relation(fields: [eventId], references: [id])
-  endpoint Endpoint @relation(fields: [endpointId], references: [id])
+  event    Event             @relation(fields: [eventId], references: [id])
+  endpoint Endpoint          @relation(fields: [endpointId], references: [id])
+  attempts DeliveryAttempt[]
 
   @@unique([eventId, endpointId])
+  /// A varredura busca as pendentes atrasadas a cada minuto.
+  @@index([status, nextAttemptAt])
   @@map("deliveries")
+}
+
+/// Uma tentativa de envio, com o que o destino respondeu.
+model DeliveryAttempt {
+  id             String   @id @default(uuid(7)) @db.Uuid
+  deliveryId     String   @map("delivery_id") @db.Uuid
+  /// 1 na primeira, e assim por diante.
+  number         Int
+  /// Nulo quando o destino não respondeu; nesse caso, `error` diz o motivo.
+  responseStatus Int?     @map("response_status")
+  error          String?
+  durationMs     Int      @map("duration_ms")
+  attemptedAt    DateTime @map("attempted_at") @db.Timestamptz(3)
+
+  delivery Delivery @relation(fields: [deliveryId], references: [id])
+
+  @@unique([deliveryId, number])
+  @@map("delivery_attempts")
 }
 
 enum DeliveryStatus {

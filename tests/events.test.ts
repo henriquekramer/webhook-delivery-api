@@ -1,17 +1,21 @@
 import type { FastifyInstance } from 'fastify';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { DeliveryQueue } from '../src/deliveries/queue.ts';
 import { buildTestApp, createClient, type Client } from './app.ts';
 import { db } from './db.ts';
 
 const EVENT = { type: 'order.paid', data: { orderId: 42 } };
 const UNKNOWN_ID = '01a2bcf4-883c-71fb-97cd-b63574179a6c';
 
+const enqueue = vi.fn<DeliveryQueue['enqueue']>(async () => {});
+
 let app: FastifyInstance;
 let loja: Client;
 let outra: Client;
 
 beforeEach(async () => {
-  app = buildTestApp();
+  enqueue.mockClear();
+  app = buildTestApp({ queue: { add: async () => {}, enqueue, close: async () => {} } });
   loja = await createClient(app, 'Loja');
   outra = await createClient(app, 'Outra');
 });
@@ -49,6 +53,7 @@ describe('POST /events', () => {
           endpointId,
           status: 'pending',
           finishedAt: null,
+          nextAttemptAt: expect.stringMatching(/^\d{4}-\d\d-\d\dT.*Z$/),
         })),
       ),
     );
@@ -90,6 +95,116 @@ describe('POST /events', () => {
     const res = await app.inject({ method: 'POST', url: '/events', payload: EVENT });
 
     expect(res.statusCode).toBe(401);
+  });
+});
+
+describe('POST /events com Idempotency-Key', () => {
+  const KEY = { 'idempotency-key': 'pedido-42-pago' };
+
+  it('devolve o evento original quando o pedido se repete', async () => {
+    await createEndpoint(loja, ['order.paid']);
+    const first = await loja.post('/events', EVENT, KEY);
+
+    const second = await loja.post('/events', EVENT, KEY);
+
+    expect(second.statusCode).toBe(202);
+    expect(second.json()).toEqual(first.json());
+    expect(await db.event.count()).toBe(1);
+    expect(await db.delivery.count()).toBe(1);
+    expect(enqueue).toHaveBeenCalledTimes(1);
+  });
+
+  it('na repetição, mostra a situação atual das entregas, sem criar para destinos novos', async () => {
+    await createEndpoint(loja, ['order.paid']);
+    await loja.post('/events', EVENT, KEY);
+    await db.delivery.updateMany({ data: { status: 'delivered', nextAttemptAt: null } });
+    await createEndpoint(loja, ['order.paid']);
+
+    const { deliveries } = (await loja.post('/events', EVENT, KEY)).json();
+
+    expect(deliveries).toMatchObject([{ status: 'delivered' }]);
+  });
+
+  it.each([
+    ['campos em outra ordem', { a: 1, b: { c: 2, d: 3 } }, { b: { d: 3, c: 2 }, a: 1 }],
+    // O JSON não guarda o sinal do zero: o banco devolve 0.
+    ['zero negativo', '{"n":-0}', '{"n":-0}'],
+  ])('trata como igual: %s', async (_name, original, repeated) => {
+    const send = (data: object | string) =>
+      app.inject({
+        method: 'POST',
+        url: '/events',
+        headers: { ...loja.headers, ...KEY, 'content-type': 'application/json' },
+        payload: `{"type":"order.paid","data":${typeof data === 'string' ? data : JSON.stringify(data)}}`,
+      });
+    const first = await send(original);
+
+    const second = await send(repeated);
+
+    expect(second.statusCode).toBe(202);
+    expect(second.json().id).toBe(first.json().id);
+  });
+
+  it.each([
+    ['outro conteúdo', { data: { orderId: 43 } }],
+    ['um campo a mais', { data: { orderId: 42, total: 10 } }],
+    ['outro tipo', { type: 'order.canceled' }],
+  ])('recusa a mesma chave com %s', async (_name, change) => {
+    await loja.post('/events', EVENT, KEY);
+
+    const res = await loja.post('/events', { ...EVENT, ...change }, KEY);
+
+    expect(res.statusCode).toBe(409);
+    expect(res.json().error.code).toBe('IDEMPOTENCY_CONFLICT');
+    expect(await db.event.count()).toBe(1);
+  });
+
+  it('em pedidos simultâneos, cria um evento só', async () => {
+    await createEndpoint(loja, ['order.paid']);
+
+    const responses = await Promise.all(
+      Array.from({ length: 5 }, () => loja.post('/events', EVENT, KEY)),
+    );
+
+    expect(responses.map(({ statusCode }) => statusCode)).toEqual(Array(5).fill(202));
+    expect(new Set(responses.map((res) => res.json().id)).size).toBe(1);
+    expect(await db.delivery.count()).toBe(1);
+    expect(enqueue).toHaveBeenCalledTimes(1);
+  });
+
+  it('a mesma chave em outra aplicação é outro evento', async () => {
+    const { id } = (await loja.post('/events', EVENT, KEY)).json();
+
+    const res = await outra.post('/events', { ...EVENT, data: {} }, KEY);
+
+    expect(res.statusCode).toBe(202);
+    expect(res.json().id).not.toBe(id);
+  });
+
+  it('sem a chave, cada pedido cria um evento', async () => {
+    await loja.post('/events', EVENT);
+    await loja.post('/events', EVENT);
+
+    expect(await db.event.count()).toBe(2);
+  });
+
+  it('aceita até 255 caracteres', async () => {
+    const res = await loja.post('/events', EVENT, { 'idempotency-key': 'x'.repeat(255) });
+
+    expect(res.statusCode).toBe(202);
+  });
+
+  it.each([
+    ['vazia', ''],
+    ['longa demais', 'x'.repeat(256)],
+  ])('recusa chave %s', async (_name, key) => {
+    const res = await loja.post('/events', EVENT, { 'idempotency-key': key });
+
+    expect(res.statusCode).toBe(400);
+    expect(res.json().error.details).toEqual([
+      { path: 'idempotency-key', message: expect.any(String) },
+    ]);
+    expect(await db.event.count()).toBe(0);
   });
 });
 

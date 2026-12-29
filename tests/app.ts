@@ -5,7 +5,11 @@ import type { DeliveryQueue } from '../src/deliveries/queue.ts';
 import { db } from './db.ts';
 
 // A maioria dos testes não precisa do Redis: as entregas ficam em `pending`.
-const noQueue: DeliveryQueue = { enqueue: async () => {}, close: async () => {} };
+const noQueue: DeliveryQueue = {
+  add: async () => {},
+  enqueue: async () => {},
+  close: async () => {},
+};
 
 /** A API com o banco dos testes. */
 export function buildTestApp(options: Partial<BuildAppOptions> = {}) {
@@ -21,8 +25,15 @@ export async function createClient(app: FastifyInstance, name: string) {
 
   return {
     id,
+    headers,
     get: (url: string) => app.inject({ method: 'GET', url, headers }),
-    post: (url: string, payload: object) => app.inject({ method: 'POST', url, headers, payload }),
+    post: (url: string, payload?: object, extra: Record<string, string> = {}) =>
+      app.inject({
+        method: 'POST',
+        url,
+        headers: { ...headers, ...extra },
+        ...(payload && { payload }),
+      }),
     patch: (url: string, payload: object) => app.inject({ method: 'PATCH', url, headers, payload }),
   };
 }

@@ -2,25 +2,48 @@ import type { FastifyBaseLogger } from 'fastify';
 import type { PrismaClient } from '../generated/client.ts';
 import { send, type SendResult } from './send.ts';
 
-/** Envia uma entrega pendente e grava o resultado. */
+const MINUTE_MS = 60_000;
+
+/** Espera depois de cada falha. Quando a lista acaba, a entrega falhou: são cinco tentativas. */
+const RETRY_DELAYS_MS = [1 * MINUTE_MS, 5 * MINUTE_MS, 30 * MINUTE_MS, 120 * MINUTE_MS];
+
+const ENDPOINT_DISABLED: SendResult = {
+  ok: false,
+  status: null,
+  error: 'ENDPOINT_DISABLED',
+  durationMs: 0,
+};
+
+/**
+ * Tenta enviar uma entrega pendente e grava o resultado.
+ * Devolve quando tentar de novo, ou `null` se não há mais o que fazer.
+ */
 export async function deliver(
   db: PrismaClient,
   deliveryId: string,
   log: FastifyBaseLogger,
-): Promise<void> {
+  retryDelaysMs = RETRY_DELAYS_MS,
+): Promise<Date | null> {
   const delivery = await db.delivery.findUnique({
     where: { id: deliveryId, status: 'pending' },
     select: {
+      nextAttemptAt: true,
+      cycleAttempts: true,
+      _count: { select: { attempts: true } },
       event: { select: { id: true, type: true, data: true, createdAt: true } },
       endpoint: { select: { url: true, secret: true, active: true } },
     },
   });
   // Já concluída por outra execução do mesmo job.
-  if (!delivery) return;
+  if (!delivery) return null;
 
   const { event, endpoint } = delivery;
+  const attemptedAt = new Date();
 
-  const result: SendResult = endpoint.active
+  // O worker caiu depois de gravar a tentativa e antes de adiar o job: ainda não é a hora.
+  if (delivery.nextAttemptAt && delivery.nextAttemptAt > attemptedAt) return delivery.nextAttemptAt;
+
+  const result = endpoint.active
     ? await send({
         url: endpoint.url,
         secret: endpoint.secret,
@@ -31,12 +54,39 @@ export async function deliver(
           data: event.data,
         }),
       })
-    : { ok: false, status: null, error: 'ENDPOINT_DISABLED' };
+    : ENDPOINT_DISABLED;
 
+  const number = delivery._count.attempts + 1;
+  const canRetry = !result.ok && endpoint.active;
+  const delay = canRetry ? retryDelaysMs[delivery.cycleAttempts] : undefined;
+  const nextAttemptAt = delay === undefined ? null : new Date(Date.now() + delay);
+
+  // O create aninhado é uma transação: a tentativa e a situação da entrega mudam juntas.
   await db.delivery.update({
-    where: { id: deliveryId },
-    data: { status: result.ok ? 'delivered' : 'failed', finishedAt: new Date() },
+    where: { id: deliveryId, status: 'pending' },
+    data: {
+      ...(!nextAttemptAt && {
+        status: result.ok ? 'delivered' : 'failed',
+        finishedAt: new Date(),
+      }),
+      nextAttemptAt,
+      cycleAttempts: { increment: 1 },
+      attempts: {
+        create: {
+          number,
+          responseStatus: result.status,
+          error: result.error,
+          durationMs: result.durationMs,
+          attemptedAt,
+        },
+      },
+    },
   });
 
-  log.info({ deliveryId, eventId: event.id, ...result }, 'Entrega concluída');
+  log.info(
+    { deliveryId, eventId: event.id, attempt: number, ...result, nextAttemptAt },
+    nextAttemptAt ? 'Tentativa falhou; próxima marcada' : 'Entrega concluída',
+  );
+
+  return nextAttemptAt;
 }
