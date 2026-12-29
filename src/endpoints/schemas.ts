@@ -23,7 +23,7 @@ const eventTypes = z
 
 // Sem exemplos, o Swagger preenche o corpo com textos aleatórios que passam na validação.
 export const createEndpointBody = z.object({ url, eventTypes }).meta({
-  examples: [{ url: 'https://transportadora.com/avisos', eventTypes: ['order.paid'] }],
+  examples: [{ url: 'https://example.com/avisos', eventTypes: ['order.paid'] }],
 });
 
 export const updateEndpointBody = z
