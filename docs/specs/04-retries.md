@@ -129,9 +129,9 @@ it('depois de cada falha, marca a próxima tentativa', async () => {
 
 ## Tarefa 5: README e PR
 
-- [ ] README: ver uma nova tentativa acontecer, consultar o histórico, reenviar e usar o `Idempotency-Key`. Executar os comandos como estão escritos.
-- [ ] `DESIGN.md`: campos novos de `deliveries`, 4xx também é tentado de novo, quando um destino desativado encerra a entrega e a varredura sem job repetido. `CLAUDE.md`: o banco decide a próxima tentativa.
-- [ ] Commit: `docs: novas tentativas e histórico`. Push, PR e CI verde.
+- [x] README: ver uma nova tentativa acontecer, consultar o histórico, reenviar e usar o `Idempotency-Key`. Executar os comandos como estão escritos.
+- [x] `DESIGN.md`: campos novos de `deliveries`, 4xx também é tentado de novo, quando um destino desativado encerra a entrega e a varredura sem job repetido. `CLAUDE.md`: o banco decide a próxima tentativa.
+- [x] Commit: `docs: novas tentativas e histórico`. Push, PR e CI verde.
 
 ---
 
