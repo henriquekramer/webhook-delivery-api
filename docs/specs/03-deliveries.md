@@ -138,11 +138,11 @@ it('leva o evento da API até o destino', async () => {
 
 **Produz:** `npm run receiver -- <segredo>`.
 
-- [ ] `scripts/receiver.ts`: sobe em `127.0.0.1:4000`, confere a assinatura com a biblioteca oficial e mostra o que chegou. Assinatura inválida responde 401. Com `--status 500`, responde sempre com esse status.
-- [ ] README: do cadastro do destino até ver o evento chegar. Executar os comandos como estão escritos.
-- [ ] `CLAUDE.md`: os dois programas, a fila só com ids e o que não vai para o log.
-- [ ] `DESIGN.md`: a coluna `payload` de `events` passa a se chamar `data`, como no padrão Standard Webhooks.
-- [ ] Commit: `feat: destino de teste`. Push, PR e CI verde.
+- [x] `scripts/receiver.ts`: sobe em `127.0.0.1:4000`, confere a assinatura com a biblioteca oficial e mostra o que chegou. Assinatura inválida responde 401. Com `--status 500`, responde sempre com esse status. `--port` permite subir mais de um destino. Testes em `tests/receiver.test.ts`.
+- [x] README: do cadastro do destino até ver o evento chegar. Executar os comandos como estão escritos.
+- [x] `CLAUDE.md`: os dois programas, a fila só com ids e o que não vai para o log.
+- [x] `DESIGN.md`: a coluna `payload` de `events` passa a se chamar `data`, como no padrão Standard Webhooks.
+- [x] Commit: `feat: destino de teste`. Push, PR e CI verde.
 
 ---
 

@@ -41,6 +41,7 @@ São dois programas no mesmo repositório. Se o worker parar, a API continua rec
 ```
 src/server.ts          sobe a API
 src/worker.ts          sobe o worker, sem rotas
+src/startup.ts         início comum aos dois: configuração, log e banco
 src/app.ts             monta o Fastify, sem listen
 src/env.ts             variáveis de ambiente validadas
 src/db.ts              cliente do Prisma
@@ -50,7 +51,7 @@ src/endpoints/         destinos
 src/events/            recebe eventos e cria entregas
 src/deliveries/        fila, envio, assinatura, varredura e histórico
 scripts/create-app.ts  cria uma aplicação e mostra a chave
-scripts/receiver.ts    destino falso, que falha de propósito
+scripts/receiver.ts    destino de teste, que confere a assinatura
 ```
 
 ## Dados
@@ -65,7 +66,7 @@ applications ──1:N── events ──1:N── deliveries ──1:N── d
 | --- | --- |
 | `applications` | `id`, `name`, `api_key_hash` (único), `created_at` |
 | `endpoints` | `id`, `application_id`, `url`, `event_types` (lista), `secret`, `active`, `created_at` |
-| `events` | `id`, `application_id`, `type`, `payload` (JSON), `idempotency_key` (opcional), `created_at` |
+| `events` | `id`, `application_id`, `type`, `data` (JSON), `idempotency_key` (opcional), `created_at` |
 | `deliveries` | `id`, `event_id`, `endpoint_id`, `status` (`pending`, `delivered`, `failed`), `created_at`, `finished_at` |
 | `delivery_attempts` | `id`, `delivery_id`, `number`, `response_status`, `error`, `duration_ms`, `attempted_at` |
 

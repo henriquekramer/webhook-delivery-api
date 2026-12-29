@@ -23,7 +23,8 @@
     "db:migrate": "node --env-file-if-exists=.env node_modules/prisma/build/index.js migrate dev",
     "db:deploy": "node --env-file-if-exists=.env node_modules/prisma/build/index.js migrate deploy",
     "db:studio": "node --env-file-if-exists=.env node_modules/prisma/build/index.js studio",
-    "app:create": "node --env-file-if-exists=.env scripts/create-app.ts"
+    "app:create": "node --env-file-if-exists=.env scripts/create-app.ts",
+    "receiver": "node scripts/receiver.ts"
   },
   "dependencies": {
     "@fastify/swagger": "^9.10.0",
