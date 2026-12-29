@@ -16,6 +16,7 @@ model Application {
   createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
 
   endpoints Endpoint[]
+  events    Event[]
 
   @@map("applications")
 }
@@ -32,7 +33,47 @@ model Endpoint {
   createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
 
   application Application @relation(fields: [applicationId], references: [id])
+  deliveries  Delivery[]
 
   @@index([applicationId])
   @@map("endpoints")
+}
+
+/// Algo que aconteceu na aplicação, como um pedido pago.
+model Event {
+  id            String   @id @default(uuid(7)) @db.Uuid
+  applicationId String   @map("application_id") @db.Uuid
+  type          String
+  /// json, e não jsonb, que recusa o caractere nulo, válido em JSON.
+  data          Json     @db.Json
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  application Application @relation(fields: [applicationId], references: [id])
+  deliveries  Delivery[]
+
+  @@map("events")
+}
+
+/// O envio de um evento a um destino.
+model Delivery {
+  id         String         @id @default(uuid(7)) @db.Uuid
+  eventId    String         @map("event_id") @db.Uuid
+  endpointId String         @map("endpoint_id") @db.Uuid
+  status     DeliveryStatus @default(pending)
+  createdAt  DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
+  finishedAt DateTime?      @map("finished_at") @db.Timestamptz(3)
+
+  event    Event    @relation(fields: [eventId], references: [id])
+  endpoint Endpoint @relation(fields: [endpointId], references: [id])
+
+  @@unique([eventId, endpointId])
+  @@map("deliveries")
+}
+
+enum DeliveryStatus {
+  pending
+  delivered
+  failed
+
+  @@map("delivery_status")
 }

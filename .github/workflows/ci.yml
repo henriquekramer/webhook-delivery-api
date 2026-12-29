@@ -24,5 +24,5 @@ jobs:
       - run: npm run typecheck
       - run: npm run lint
       - run: npm run format:check
-      # O PostgreSQL sobe pelo Testcontainers; o runner já tem Docker.
+      # O PostgreSQL e o Redis sobem pelo Testcontainers; o runner já tem Docker.
       - run: npm test

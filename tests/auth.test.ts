@@ -1,5 +1,6 @@
 import { Writable } from 'node:stream';
 import type { FastifyInstance } from 'fastify';
+import { pino } from 'pino';
 import { afterEach, beforeEach, expect, it } from 'vitest';
 import { z } from 'zod';
 import { createApplication } from '../src/auth/applications.ts';
@@ -19,7 +20,7 @@ beforeEach(() => {
     },
   });
 
-  app = buildTestApp({ logger: { stream } });
+  app = buildTestApp({ log: pino(stream) });
 
   // Escopo que só existe neste teste.
   app.register(async (scope) => {

@@ -1,25 +1,32 @@
 import { serializerCompiler, validatorCompiler } from '@fastify/type-provider-zod';
 import Fastify, {
+  type FastifyBaseLogger,
   type FastifyInstance,
   type FastifyReply,
   type FastifyRequest,
-  type FastifyServerOptions,
 } from 'fastify';
 import { requireApiKey } from './auth/require-api-key.ts';
+import type { DeliveryQueue } from './deliveries/queue.ts';
 import { registerDocs } from './docs.ts';
 import { endpointRoutes } from './endpoints/routes.ts';
 import { AppError } from './errors/app-error.ts';
 import { toErrorResponse } from './errors/error-response.ts';
 import { toLoggableError } from './errors/loggable-error.ts';
+import { eventRoutes } from './events/routes.ts';
 import type { PrismaClient } from './generated/client.ts';
 import { healthRoutes } from './health/routes.ts';
 
-export type BuildAppOptions = { db: PrismaClient; logger?: FastifyServerOptions['logger'] };
+export type BuildAppOptions = {
+  db: PrismaClient;
+  queue: DeliveryQueue;
+  /** Sem ele, a API não registra nada, como na maioria dos testes. */
+  log?: FastifyBaseLogger;
+};
 
 /** Monta a API sem abrir porta. Cada chamada devolve uma instância nova. */
-export function buildApp({ db, logger = false }: BuildAppOptions): FastifyInstance {
+export function buildApp({ db, queue, log }: BuildAppOptions): FastifyInstance {
   const app = Fastify({
-    logger,
+    ...(log && { loggerInstance: log }),
     // Uma URL malformada falha antes das rotas e não passa pelo setErrorHandler.
     frameworkErrors: handleError,
   });
@@ -40,6 +47,7 @@ export function buildApp({ db, logger = false }: BuildAppOptions): FastifyInstan
   app.register(async (scope) => {
     requireApiKey(scope, db);
     scope.register(endpointRoutes, { db });
+    scope.register(eventRoutes, { db, queue });
   });
 
   return app;
