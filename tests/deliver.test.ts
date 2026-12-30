@@ -1,6 +1,6 @@
 import { randomBytes } from 'node:crypto';
 import { pino } from 'pino';
-import { afterEach, beforeEach, expect, it } from 'vitest';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { createApplication } from '../src/auth/applications.ts';
 import { deliver as deliverWith } from '../src/deliveries/deliver.ts';
 import { encryptSecret, generateSecret } from '../src/endpoints/secret.ts';
@@ -197,4 +197,34 @@ it('com a SECRETS_KEY errada, lança erro sem gastar tentativa nem mostrar o seg
 
   expect(await find(id)).toMatchObject({ status: 'pending', cycleAttempts: 0, attempts: [] });
   expect(destination.received).toHaveLength(0);
+});
+
+it('no limite do destino, adia o envio sem gastar tentativa', async () => {
+  const { id, endpointId } = await createDelivery();
+  const before = await find(id);
+  const slot = new Date(Date.now() + 1000);
+  const reserve = vi.fn(async () => slot);
+
+  const next = await deliverWith(db, id, log, { secretsKey, allowPrivate: true, reserve });
+
+  expect(next).toEqual(slot);
+  expect(reserve).toHaveBeenCalledWith(endpointId);
+  expect(await find(id)).toEqual(before);
+  expect(destination.received).toHaveLength(0);
+});
+
+it('não ocupa o limite quando não vai enviar nada', async () => {
+  const reserve = vi.fn(async () => null);
+  const options = { secretsKey, allowPrivate: true, reserve };
+  const disabled = await createDelivery('/', false);
+  const early = await createDelivery();
+  await db.delivery.update({
+    where: { id: early.id },
+    data: { nextAttemptAt: new Date(Date.now() + 60_000) },
+  });
+
+  await deliverWith(db, disabled.id, log, options);
+  await deliverWith(db, early.id, log, options);
+
+  expect(reserve).not.toHaveBeenCalled();
 });

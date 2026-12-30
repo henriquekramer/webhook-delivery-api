@@ -1,6 +1,7 @@
 import type { FastifyBaseLogger } from 'fastify';
 import { decryptSecret } from '../endpoints/secret.ts';
 import type { PrismaClient } from '../generated/client.ts';
+import type { EndpointLimiter } from './endpoint-limit.ts';
 import { send, type SendResult } from './send.ts';
 
 const MINUTE_MS = 60_000;
@@ -18,6 +19,8 @@ const ENDPOINT_DISABLED: SendResult = {
 export type DeliverOptions = {
   /** Decifra o segredo do destino, para assinar. */
   secretsKey: Buffer;
+  /** Pede a vez para enviar, para não sobrecarregar o destino. Sem ele, não há limite. */
+  reserve?: EndpointLimiter['reserve'];
   /** Permite destinos na rede interna. */
   allowPrivate?: boolean;
   /** Esperas entre as tentativas. Só os testes informam. */
@@ -32,7 +35,7 @@ export async function deliver(
   db: PrismaClient,
   deliveryId: string,
   log: FastifyBaseLogger,
-  { secretsKey, allowPrivate = false, retryDelaysMs = RETRY_DELAYS_MS }: DeliverOptions,
+  { secretsKey, reserve, allowPrivate = false, retryDelaysMs = RETRY_DELAYS_MS }: DeliverOptions,
 ): Promise<Date | null> {
   const delivery = await db.delivery.findUnique({
     where: { id: deliveryId, status: 'pending' },
@@ -41,17 +44,23 @@ export async function deliver(
       cycleAttempts: true,
       _count: { select: { attempts: true } },
       event: { select: { id: true, type: true, data: true, createdAt: true } },
-      endpoint: { select: { url: true, secret: true, active: true } },
+      endpoint: { select: { id: true, url: true, secret: true, active: true } },
     },
   });
   // Já concluída por outra execução do mesmo job.
   if (!delivery) return null;
 
   const { event, endpoint } = delivery;
-  const attemptedAt = new Date();
+  const now = new Date();
 
   // O worker caiu depois de gravar a tentativa e antes de adiar o job: ainda não é a hora.
-  if (delivery.nextAttemptAt && delivery.nextAttemptAt > attemptedAt) return delivery.nextAttemptAt;
+  if (delivery.nextAttemptAt && delivery.nextAttemptAt > now) return delivery.nextAttemptAt;
+
+  // Nada foi enviado, então o banco não muda: só o job espera a vez.
+  const slot = endpoint.active ? await reserve?.(endpoint.id) : null;
+  if (slot) return slot;
+
+  const attemptedAt = new Date();
 
   const result = endpoint.active
     ? await send(

@@ -28,7 +28,7 @@ src/endpoints/private-address.ts faixas de IP recusadas
 src/endpoints/secret.ts          + cifra e decifra
 src/endpoints/routes.ts          recusa endereço interno; grava o segredo cifrado
 src/deliveries/send.ts           confere o IP na conexão
-src/deliveries/rate-limit.ts     limite por destino
+src/deliveries/endpoint-limit.ts limite por destino
 src/deliveries/deliver.ts        decifra o segredo; adia quando o destino está no limite
 src/auth/limit-requests.ts       limite por aplicação
 scripts/encrypt-secrets.ts       cifra os segredos que já existem
@@ -99,10 +99,10 @@ scripts/encrypt-secrets.ts       cifra os segredos que já existem
 - Os outros destinos não esperam. Testado com 100 entregas para um destino e 5 para outro: 10 por segundo no primeiro, e as 5 do outro em 50 ms.
 - Com o Redis fora do ar, envia sem limite.
 
-- [ ] Testes em `tests/endpoint-limit.test.ts`: 25 entregas para o mesmo destino chegam todas, no máximo 10 em cada segundo; as de outro destino não esperam; o histórico mostra uma tentativa só.
-- [ ] Rodar e ver falhar. Implementar.
-- [ ] Verificar com os programas de verdade: 100 entregas acumuladas com o destino desligado.
-- [ ] Commit: `feat: limite de envios por destino`.
+- [x] Testes em `tests/endpoint-limit.test.ts`: 25 entregas para o mesmo destino chegam todas, no máximo 10 em cada segundo; as de outro destino não esperam; o histórico mostra uma tentativa só.
+- [x] Rodar e ver falhar. Implementar.
+- [x] Verificar com os programas de verdade: 100 entregas acumuladas com o destino desligado.
+- [x] Commit: `feat: limite de envios por destino`.
 
 ## Tarefa 5: README e PR
 
