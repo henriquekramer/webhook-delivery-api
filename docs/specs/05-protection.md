@@ -30,7 +30,7 @@ src/endpoints/routes.ts          recusa endereço interno; grava o segredo cifra
 src/deliveries/send.ts           confere o IP na conexão
 src/deliveries/rate-limit.ts     limite por destino
 src/deliveries/deliver.ts        decifra o segredo; adia quando o destino está no limite
-src/app.ts                       + limite por API key
+src/auth/limit-requests.ts       limite por aplicação
 scripts/encrypt-secrets.ts       cifra os segredos que já existem
 ```
 
@@ -81,11 +81,12 @@ scripts/encrypt-secrets.ts       cifra os segredos que já existem
 
 - `@fastify/rate-limit` no escopo das rotas protegidas, depois da conferência da chave, contando por `application.id`. O contador fica no Redis, para valer com mais de uma cópia da API.
 - `/health` e `/docs` não contam.
-- `skipOnError`: com o Redis fora do ar, a requisição passa. A conexão usa `enableOfflineQueue: false`, para falhar na hora em vez de esperar. Testado: resposta em 2 ms com o Redis parado.
+- `skipOnError`: com o Redis fora do ar, a requisição passa. A conexão usa `enableOfflineQueue: false`, para falhar na hora em vez de esperar. Testado: resposta em 2 ms com o Redis parado. Se ele aceitar a conexão e não responder, a espera é de no máximo meio segundo (`commandTimeout`).
+- Sem uma conexão com o Redis, o plugin conta na memória. Assim, esquecer de informá-la não desliga o limite.
 
-- [ ] Testes em `tests/rate-limit.test.ts`, com limite baixo: a seguinte ao limite responde 429 no formato de erro da API, com `Retry-After`; outra aplicação não é afetada; sem chave continua 401; com o Redis fora do ar, passa.
-- [ ] Rodar e ver falhar. Implementar.
-- [ ] Commit: `feat: limite de requisições por aplicação`.
+- [x] Testes em `tests/rate-limit.test.ts`, com limite baixo: a seguinte ao limite responde 429 no formato de erro da API, com `Retry-After`; outra aplicação não é afetada; sem chave continua 401; com o Redis fora do ar ou travado, passa.
+- [x] Rodar e ver falhar. Implementar.
+- [x] Commit: `feat: limite de requisições por aplicação`.
 
 ## Tarefa 4: limite por destino
 
