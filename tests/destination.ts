@@ -28,12 +28,17 @@ export async function startDestination() {
     response.writeHead(status, { location: '/redirected' }).end();
   });
 
+  let connections = 0;
+  server.on('connection', () => connections++);
+
   server.listen(0, '127.0.0.1');
   await once(server, 'listening');
 
   return {
     url: `http://127.0.0.1:${(server.address() as AddressInfo).port}`,
     received,
+    /** Quantas vezes alguém conectou, mesmo sem mandar uma requisição. */
+    connections: () => connections,
     close: async () => {
       server.close();
       server.closeAllConnections();

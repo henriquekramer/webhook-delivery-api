@@ -1,11 +1,20 @@
 import { buildApp } from './app.ts';
 import { createDeliveryQueue } from './deliveries/queue.ts';
+import { createRedis } from './redis.ts';
 import { startup } from './startup.ts';
 
 const { env, log, db } = await startup();
 
 const queue = createDeliveryQueue(env.REDIS_URL, log);
-const app = buildApp({ db, queue, log });
+const redis = createRedis(env.REDIS_URL, log);
+const app = buildApp({
+  db,
+  queue,
+  redis,
+  log,
+  secretsKey: env.SECRETS_KEY,
+  allowPrivate: env.ALLOW_PRIVATE_ENDPOINTS,
+});
 
 for (const signal of ['SIGINT', 'SIGTERM'] as const) {
   // Para de aceitar conexões e espera as requisições em andamento.
@@ -15,6 +24,7 @@ for (const signal of ['SIGINT', 'SIGTERM'] as const) {
 // Roda depois da última requisição, que ainda pode precisar da fila e do banco.
 app.addHook('onClose', async () => {
   await queue.close();
+  redis.disconnect();
   await db.$disconnect();
 });
 

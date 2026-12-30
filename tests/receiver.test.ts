@@ -32,7 +32,9 @@ async function startReceiver(...args: string[]): Promise<string> {
 it('confere a assinatura e mostra o que chegou', async () => {
   const url = await startReceiver();
 
-  expect(await send({ url, secret, id: 'evento-1', body })).toMatchObject({ status: 200 });
+  expect(await send({ url, secret, id: 'evento-1', body }, { allowPrivate: true })).toMatchObject({
+    status: 200,
+  });
 
   await vi.waitFor(() => expect(output).toContain('João'));
   expect(output).toContain('order.paid');
@@ -42,19 +44,26 @@ it('confere a assinatura e mostra o que chegou', async () => {
 it('responde 401 quando a assinatura não confere e continua no ar', async () => {
   const url = await startReceiver();
 
-  const forged = await send({ url, secret: generateSecret(), id: 'evento-1', body });
+  const forged = await send(
+    { url, secret: generateSecret(), id: 'evento-1', body },
+    { allowPrivate: true },
+  );
   expect(forged).toMatchObject({ status: 401 });
   await vi.waitFor(() => expect(output).toContain('Recusado'));
   expect(output).not.toContain('João');
 
   expect((await fetch(url)).status).toBe(401);
-  expect(await send({ url, secret, id: 'evento-2', body })).toMatchObject({ status: 200 });
+  expect(await send({ url, secret, id: 'evento-2', body }, { allowPrivate: true })).toMatchObject({
+    status: 200,
+  });
 });
 
 it('responde sempre com o status pedido', async () => {
   const url = await startReceiver('--status', '500');
 
-  expect(await send({ url, secret, id: 'evento-1', body })).toMatchObject({ status: 500 });
+  expect(await send({ url, secret, id: 'evento-1', body }, { allowPrivate: true })).toMatchObject({
+    status: 500,
+  });
   await vi.waitFor(() => expect(output).toContain('order.paid'));
 });
 

@@ -45,12 +45,14 @@ src/startup.ts         início comum aos dois: configuração, log e banco
 src/app.ts             monta o Fastify, sem listen
 src/env.ts             variáveis de ambiente validadas
 src/db.ts              cliente do Prisma
+src/redis.ts           conexão dos contadores, que não espera o Redis voltar
 src/errors/            formato único de erro
-src/auth/              API key
-src/endpoints/         destinos
+src/auth/              API key e limite de requisições
+src/endpoints/         destinos, endereços recusados e cifra dos segredos
 src/events/            recebe eventos e cria entregas
-src/deliveries/        fila, envio, assinatura, varredura e histórico
+src/deliveries/        fila, envio, limite por destino, assinatura, varredura e histórico
 scripts/create-app.ts  cria uma aplicação e mostra a chave
+scripts/encrypt-secrets.ts  cifra os segredos gravados antes da cifra
 scripts/receiver.ts    destino de teste, que confere a assinatura
 ```
 
@@ -65,7 +67,7 @@ applications ──1:N── events ──1:N── deliveries ──1:N── d
 | Tabela | Campos |
 | --- | --- |
 | `applications` | `id`, `name`, `api_key_hash` (único), `created_at` |
-| `endpoints` | `id`, `application_id`, `url`, `event_types` (lista), `secret`, `active`, `created_at` |
+| `endpoints` | `id`, `application_id`, `url`, `event_types` (lista), `secret` (cifrado), `active`, `created_at` |
 | `events` | `id`, `application_id`, `type`, `data` (JSON), `idempotency_key` (opcional), `created_at` |
 | `deliveries` | `id`, `event_id`, `endpoint_id`, `status` (`pending`, `delivered`, `failed`), `next_attempt_at`, `cycle_attempts`, `created_at`, `finished_at` |
 | `delivery_attempts` | `id`, `delivery_id`, `number`, `response_status`, `error`, `duration_ms`, `attempted_at` |
@@ -105,13 +107,18 @@ Não há rota para criar aplicação: isso é feito por `scripts/create-app.ts`,
 11. **Varredura:** a cada minuto, o worker devolve à fila as entregas `pending` atrasadas há mais de 1 minuto. As que já estão nela não são duplicadas. Usa um temporizador do Node, e não um job repetido, que se perderia junto com o Redis.
 12. **Erros:** formato único `{ error: { code, message, details } }`.
 13. **Logs:** nunca trazem chave, segredo ou conteúdo do evento.
-
-**Proteção (fase 5):** recusa URLs que levem à rede interna (SSRF), verificando o IP no momento da conexão; limite de envios por destino; limite de requisições por chave; segredos cifrados no banco. O limite por destino será um contador no Redis, porque a versão gratuita do BullMQ limita só a fila inteira.
+14. **Endereços internos:** um destino não pode levar à rede interna (SSRF). O cadastro recusa os casos evidentes, e o envio confere o IP na consulta ao DNS, porque um domínio pode mudar de endereço depois do cadastro. A conexão usa o mesmo IP conferido. O bloqueio conta como falha, com o motivo `BLOCKED_ADDRESS`.
+15. **Segredos:** cifrados com AES-256-GCM, no formato `v1.<iv>.<tag>.<texto>`. A chave vem de `SECRETS_KEY` e nunca vai para o banco. Falha ao decifrar é erro do serviço, e não do destino: não gasta tentativa.
+16. **Limite de requisições:** 600 por minuto por aplicação. Acima disso, 429 com `Retry-After`. `/health` e `/docs` não contam.
+17. **Limite de envios:** 10 por segundo por destino. O que passa disso é adiado para um dos segundos seguintes, sem gastar tentativa nem mudar `next_attempt_at`. O contador é próprio porque a versão gratuita do BullMQ limita só a fila inteira, e um destino cheio atrasaria os outros.
+18. **Redis fora do ar:** os dois limites deixam de valer. Atender sem limite é melhor do que não atender.
 
 **Limitações aceitas:**
 
 - A ordem de chegada dos eventos não é garantida.
-- Até a fase 5, os segredos ficam legíveis no banco e as URLs não são verificadas. O serviço não deve ser publicado antes dela.
+- Os limites contam em janelas fixas: um minuto a partir da primeira requisição, e cada segundo do relógio. Na virada de uma para outra, pode passar até o dobro em pouco tempo.
+- Trocar a `SECRETS_KEY` invalida os segredos já gravados. Ainda não há como trocá-la sem cadastrar os destinos de novo.
+- Quem não tem API key não é limitado. Isso fica para a fase 7, na borda da AWS.
 - Eventos e histórico não são apagados com o tempo.
 
 ## Fases

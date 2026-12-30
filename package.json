@@ -24,9 +24,11 @@
     "db:deploy": "node --env-file-if-exists=.env node_modules/prisma/build/index.js migrate deploy",
     "db:studio": "node --env-file-if-exists=.env node_modules/prisma/build/index.js studio",
     "app:create": "node --env-file-if-exists=.env scripts/create-app.ts",
+    "secrets:encrypt": "node --env-file-if-exists=.env scripts/encrypt-secrets.ts",
     "receiver": "node scripts/receiver.ts"
   },
   "dependencies": {
+    "@fastify/rate-limit": "^11.3.1",
     "@fastify/swagger": "^9.10.0",
     "@fastify/swagger-ui": "^6.1.5",
     "@fastify/type-provider-zod": "^1.0.4",

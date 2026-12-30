@@ -6,9 +6,11 @@ import { createApplication } from '../src/auth/applications.ts';
 import { createDeliveryQueue, QUEUE_NAME, type DeliveryQueue } from '../src/deliveries/queue.ts';
 import { startSweeping, sweep } from '../src/deliveries/sweep.ts';
 import { createDeliveryWorker } from '../src/deliveries/worker.ts';
+import { encryptSecret, generateSecret } from '../src/endpoints/secret.ts';
 import type { DeliveryStatus } from '../src/generated/client.ts';
 import { db } from './db.ts';
 import { startDestination, type Destination } from './destination.ts';
+import { secretsKey } from './secrets-key.ts';
 
 const redisUrl = inject('redisUrl');
 const log = pino({ level: 'silent' });
@@ -40,7 +42,7 @@ async function createDelivery(nextAttemptAt: Date | null, status: DeliveryStatus
       applicationId,
       url: destination.url,
       eventTypes: ['order.paid'],
-      secret: 'whsec_c2VncmVkbw==',
+      secret: encryptSecret(generateSecret(), secretsKey),
     },
   });
   const { id } = await db.delivery.create({
@@ -62,7 +64,7 @@ it('devolve à fila a entrega que ficou de fora, e ela é enviada', async () => 
   expect(await sweep(db, queue, log)).toBe(1);
 
   expect(await queuedIds()).toEqual([id]);
-  const worker = createDeliveryWorker({ db, redisUrl, log });
+  const worker = createDeliveryWorker({ db, redisUrl, log, secretsKey, allowPrivate: true });
   await vi.waitFor(async () => {
     const { status } = await db.delivery.findUniqueOrThrow({ where: { id } });
     expect(status).toBe('delivered');

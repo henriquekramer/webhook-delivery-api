@@ -16,7 +16,10 @@ beforeEach(async () => {
 afterEach(() => destination.close());
 
 const sendTo = (path: string, timeoutMs?: number) =>
-  send({ url: destination.url + path, secret, id: 'evento-1', body }, timeoutMs);
+  send(
+    { url: destination.url + path, secret, id: 'evento-1', body },
+    { allowPrivate: true, ...(timeoutMs && { timeoutMs }) },
+  );
 
 describe('o que o destino recebe', () => {
   it('traz o corpo e os cabeçalhos do Standard Webhooks', async () => {
@@ -90,7 +93,9 @@ describe('o resultado do envio', () => {
     const closed = await startDestination();
     await closed.close();
 
-    expect(await send({ url: closed.url, secret, id: 'evento-1', body })).toEqual({
+    expect(
+      await send({ url: closed.url, secret, id: 'evento-1', body }, { allowPrivate: true }),
+    ).toEqual({
       ok: false,
       status: null,
       error: 'ECONNREFUSED',
@@ -107,5 +112,33 @@ describe('o resultado do envio', () => {
       error: expect.stringMatching(/^E[A-Z_]+$/),
       durationMs: expect.any(Number),
     });
+  });
+});
+
+describe('endereços internos', () => {
+  it.each([
+    ['o IP', 'http://127.0.0.1'],
+    // O nome passa por uma consulta, como um domínio público que aponta para cá.
+    ['um nome que aponta para ele', 'http://localhost'],
+    ['o IP dentro de um IPv6', 'http://[::ffff:127.0.0.1]'],
+    ['HTTPS', 'https://127.0.0.1'],
+    ['um nome com HTTPS', 'https://localhost'],
+  ])('não conecta: %s', async (_name, origin) => {
+    const url = `${origin}:${new URL(destination.url).port}/`;
+
+    const result = await send({ url, secret, id: 'evento-1', body });
+
+    expect(result).toEqual({
+      ok: false,
+      status: null,
+      error: 'BLOCKED_ADDRESS',
+      durationMs: expect.any(Number),
+    });
+    expect(destination.connections()).toBe(0);
+  });
+
+  it('conecta quando é permitido', async () => {
+    expect(await sendTo('/')).toMatchObject({ ok: true });
+    expect(destination.connections()).toBe(1);
   });
 });

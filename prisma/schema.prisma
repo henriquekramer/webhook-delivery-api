@@ -27,7 +27,7 @@ model Endpoint {
   applicationId String   @map("application_id") @db.Uuid
   url           String
   eventTypes    String[] @map("event_types")
-  /// Assina as entregas. Precisa ser lido de volta, então não pode ser um hash.
+  /// Assina as entregas. Fica cifrado, e não como hash, porque precisa ser lido de volta.
   secret        String
   active        Boolean  @default(true)
   createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(3)

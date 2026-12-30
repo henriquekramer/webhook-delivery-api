@@ -5,7 +5,13 @@ import { startup } from './startup.ts';
 
 const { env, log, db } = await startup();
 
-const worker = createDeliveryWorker({ db, redisUrl: env.REDIS_URL, log });
+const worker = createDeliveryWorker({
+  db,
+  redisUrl: env.REDIS_URL,
+  log,
+  secretsKey: env.SECRETS_KEY,
+  allowPrivate: env.ALLOW_PRIVATE_ENDPOINTS,
+});
 log.info('Worker aguardando entregas');
 
 const queue = createDeliveryQueue(env.REDIS_URL, log);

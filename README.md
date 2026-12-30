@@ -4,7 +4,7 @@ Serviço que recebe eventos de um sistema e os entrega por HTTP às URLs cadastr
 
 Uma loja, por exemplo, envia `order.paid` uma vez. O serviço avisa o estoque, a nota fiscal e a transportadora, e insiste com quem estiver fora do ar.
 
-> **Em construção.** Ainda não publique o serviço: as URLs dos destinos não são verificadas, e os segredos ficam legíveis no banco. O que vem a seguir está nas [fases do desenho](docs/DESIGN.md#fases).
+> **Em construção.** Faltam a observabilidade e a publicação na AWS, as próximas [fases do desenho](docs/DESIGN.md#fases).
 
 ## Stack
 
@@ -18,6 +18,12 @@ Precisa de Node 24 e Docker.
 nvm use
 npm install
 cp .env.example .env
+openssl rand -base64 32
+```
+
+O último comando gera uma chave. Cole-a no `.env`, em `SECRETS_KEY=`: é com ela que os segredos dos destinos são cifrados. Depois:
+
+```sh
 docker compose up -d --wait
 npm run db:deploy
 npm run dev
@@ -158,15 +164,26 @@ Um `POST` no padrão [Standard Webhooks](https://www.standardwebhooks.com), com 
 
 Quem recebe deve conferir a assinatura com uma das bibliotecas do padrão, como em [`scripts/receiver.ts`](scripts/receiver.ts), e responder 2xx em até 10 segundos. Qualquer outra resposta conta como falha, inclusive 4xx, e o aviso é enviado de novo mais tarde. Um aviso também pode chegar repetido; nesse caso, o `webhook-id` é o mesmo.
 
+## Proteções
+
+- **Endereços internos:** um destino não pode apontar para esta máquina nem para a rede interna. O cadastro responde 400. Se for um domínio que leva a um desses endereços, o envio é bloqueado, e o histórico mostra `BLOCKED_ADDRESS`. Em desenvolvimento, `ALLOW_PRIVATE_ENDPOINTS=true` libera, para o destino de teste funcionar.
+- **Segredos cifrados:** o banco guarda o segredo de cada destino com AES-256-GCM, e a chave fica em `SECRETS_KEY`. Guarde-a fora do banco: se ela for perdida ou trocada, os destinos precisam ser cadastrados de novo. Para um banco criado antes da cifra, rode `npm run secrets:encrypt` uma vez.
+- **Requisições:** cada aplicação pode fazer até 600 por minuto. Acima disso, a API responde 429 `RATE_LIMITED`, e o cabeçalho `Retry-After` diz quantos segundos esperar.
+- **Envios:** cada destino recebe até 10 avisos por segundo. Os outros esperam a vez, sem gastar tentativa e sem atrasar os demais destinos.
+
+Os dois limites são contadores no Redis, somados entre todas as cópias da API e do worker. Se ele não responder, o serviço segue sem limite.
+
 ## Variáveis de ambiente
 
-| Variável       | O que é                               | Padrão        |
-| -------------- | ------------------------------------- | ------------- |
-| `DATABASE_URL` | Endereço do PostgreSQL                | obrigatória   |
-| `REDIS_URL`    | Endereço do Redis                     | obrigatória   |
-| `NODE_ENV`     | `development`, `test` ou `production` | `development` |
-| `HOST`         | Endereço em que a API escuta          | `127.0.0.1`   |
-| `PORT`         | Porta da API                          | `3000`        |
+| Variável                  | O que é                                                        | Padrão        |
+| ------------------------- | -------------------------------------------------------------- | ------------- |
+| `DATABASE_URL`            | Endereço do PostgreSQL                                         | obrigatória   |
+| `REDIS_URL`               | Endereço do Redis                                              | obrigatória   |
+| `SECRETS_KEY`             | Cifra os segredos dos destinos: 32 bytes em base64             | obrigatória   |
+| `ALLOW_PRIVATE_ENDPOINTS` | `true` permite destinos na rede interna. Só em desenvolvimento | `false`       |
+| `NODE_ENV`                | `development`, `test` ou `production`                          | `development` |
+| `HOST`                    | Endereço em que a API escuta                                   | `127.0.0.1`   |
+| `PORT`                    | Porta da API                                                   | `3000`        |
 
 Com um valor inválido, ou com o PostgreSQL fora do ar, a API e o worker não sobem e mostram o motivo. Sem o Redis, a API continua aceitando eventos, e as entregas saem quando ele volta, mesmo que volte vazio. Em container, `HOST` precisa ser `0.0.0.0`.
 
@@ -203,23 +220,24 @@ Toda resposta de erro tem o mesmo formato. `details` aparece quando há campos i
 
 ## Scripts
 
-| Comando                | O que faz                                    |
-| ---------------------- | -------------------------------------------- |
-| `npm run dev`          | Sobe a API e reinicia a cada mudança         |
-| `npm run dev:worker`   | Sobe o worker e reinicia a cada mudança      |
-| `npm start`            | Sobe a API sem reiniciar nem ler o `.env`    |
-| `npm run start:worker` | Sobe o worker sem reiniciar nem ler o `.env` |
-| `npm run app:create`   | Cria uma aplicação e mostra a API key        |
-| `npm run receiver`     | Sobe um destino de teste                     |
-| `npm test`             | Roda os testes                               |
-| `npm run typecheck`    | Confere os tipos                             |
-| `npm run lint`         | Procura problemas no código                  |
-| `npm run format`       | Formata os arquivos                          |
-| `npm run format:check` | Confere a formatação                         |
-| `npm run db:deploy`    | Aplica as migrations que faltam              |
-| `npm run db:migrate`   | Cria e aplica uma migration                  |
-| `npm run db:generate`  | Gera o cliente do Prisma                     |
-| `npm run db:studio`    | Abre o banco no navegador                    |
+| Comando                   | O que faz                                    |
+| ------------------------- | -------------------------------------------- |
+| `npm run dev`             | Sobe a API e reinicia a cada mudança         |
+| `npm run dev:worker`      | Sobe o worker e reinicia a cada mudança      |
+| `npm start`               | Sobe a API sem reiniciar nem ler o `.env`    |
+| `npm run start:worker`    | Sobe o worker sem reiniciar nem ler o `.env` |
+| `npm run app:create`      | Cria uma aplicação e mostra a API key        |
+| `npm run receiver`        | Sobe um destino de teste                     |
+| `npm run secrets:encrypt` | Cifra os segredos gravados antes da cifra    |
+| `npm test`                | Roda os testes                               |
+| `npm run typecheck`       | Confere os tipos                             |
+| `npm run lint`            | Procura problemas no código                  |
+| `npm run format`          | Formata os arquivos                          |
+| `npm run format:check`    | Confere a formatação                         |
+| `npm run db:deploy`       | Aplica as migrations que faltam              |
+| `npm run db:migrate`      | Cria e aplica uma migration                  |
+| `npm run db:generate`     | Gera o cliente do Prisma                     |
+| `npm run db:studio`       | Abre o banco no navegador                    |
 
 ## Documentação
 

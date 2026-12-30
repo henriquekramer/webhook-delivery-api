@@ -8,6 +8,7 @@ import { createDeliveryWorker } from '../src/deliveries/worker.ts';
 import { buildTestApp, createClient, type Client } from './app.ts';
 import { db } from './db.ts';
 import { startDestination, type Destination } from './destination.ts';
+import { secretsKey } from './secrets-key.ts';
 
 const redisUrl = inject('redisUrl');
 const EVENT = { type: 'order.paid', data: { orderId: 'CONTEUDO-SIGILOSO' } };
@@ -52,7 +53,14 @@ afterAll(() => redis.close());
 
 /** Sem esperas informadas, uma falha encerra a entrega: a maioria dos testes não trata delas. */
 const startWorker = (retryDelaysMs: number[] = []) => {
-  worker = createDeliveryWorker({ db, redisUrl, log, retryDelaysMs });
+  worker = createDeliveryWorker({
+    db,
+    redisUrl,
+    log,
+    secretsKey,
+    allowPrivate: true,
+    retryDelaysMs,
+  });
   return worker;
 };
 

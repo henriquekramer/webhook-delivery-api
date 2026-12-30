@@ -5,6 +5,7 @@ import Fastify, {
   type FastifyReply,
   type FastifyRequest,
 } from 'fastify';
+import { limitRequests, type RequestLimitOptions } from './auth/limit-requests.ts';
 import { requireApiKey } from './auth/require-api-key.ts';
 import type { DeliveryQueue } from './deliveries/queue.ts';
 import { deliveryRoutes } from './deliveries/routes.ts';
@@ -17,15 +18,26 @@ import { eventRoutes } from './events/routes.ts';
 import type { PrismaClient } from './generated/client.ts';
 import { healthRoutes } from './health/routes.ts';
 
-export type BuildAppOptions = {
+export type BuildAppOptions = RequestLimitOptions & {
   db: PrismaClient;
   queue: DeliveryQueue;
   /** Sem ele, a API não registra nada, como na maioria dos testes. */
   log?: FastifyBaseLogger;
+  /** Cifra os segredos dos destinos no banco. */
+  secretsKey: Buffer;
+  /** Aceita destinos na rede interna. Só em desenvolvimento e nos testes. */
+  allowPrivate?: boolean;
 };
 
 /** Monta a API sem abrir porta. Cada chamada devolve uma instância nova. */
-export function buildApp({ db, queue, log }: BuildAppOptions): FastifyInstance {
+export function buildApp({
+  db,
+  queue,
+  log,
+  secretsKey,
+  allowPrivate = false,
+  ...requestLimit
+}: BuildAppOptions): FastifyInstance {
   const app = Fastify({
     ...(log && { loggerInstance: log }),
     // Uma URL malformada falha antes das rotas e não passa pelo setErrorHandler.
@@ -47,7 +59,8 @@ export function buildApp({ db, queue, log }: BuildAppOptions): FastifyInstance {
   // Tudo o que for registrado aqui dentro exige a API key.
   app.register(async (scope) => {
     requireApiKey(scope, db);
-    scope.register(endpointRoutes, { db });
+    limitRequests(scope, requestLimit);
+    scope.register(endpointRoutes, { db, secretsKey, allowPrivate });
     scope.register(eventRoutes, { db, queue });
     scope.register(deliveryRoutes, { db, queue });
   });

@@ -1,7 +1,9 @@
 import type { FastifyInstance } from 'fastify';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { decryptSecret } from '../src/endpoints/secret.ts';
 import { buildTestApp, createClient, type Client } from './app.ts';
 import { db } from './db.ts';
+import { secretsKey } from './secrets-key.ts';
 
 const VALID = { url: 'https://transportadora.com/avisos', eventTypes: ['order.paid'] };
 const UNKNOWN_ID = '01a2bcf4-883c-71fb-97cd-b63574179a6c';
@@ -37,6 +39,14 @@ describe('POST /endpoints', () => {
     const saved = await db.endpoint.findUniqueOrThrow({ where: { id: res.json().id } });
 
     expect(saved.applicationId).toBe(loja.id);
+  });
+
+  it('guarda o segredo cifrado', async () => {
+    const { id, secret } = (await loja.post('/endpoints', VALID)).json();
+    const saved = await db.endpoint.findUniqueOrThrow({ where: { id } });
+
+    expect(saved.secret).not.toContain(secret);
+    expect(decryptSecret(saved.secret, secretsKey)).toBe(secret);
   });
 
   it('gera um segredo diferente para cada destino', async () => {
@@ -159,7 +169,7 @@ describe('PATCH /endpoints/:id', () => {
     const saved = await db.endpoint.findUniqueOrThrow({ where: { id: endpoint.id } });
 
     expect(res.json()).not.toHaveProperty('secret');
-    expect(saved.secret).toBe(secret);
+    expect(decryptSecret(saved.secret, secretsKey)).toBe(secret);
   });
 
   it.each([
@@ -183,5 +193,48 @@ describe('PATCH /endpoints/:id', () => {
 
   it('responde 404 para id que não existe', async () => {
     expect((await loja.patch(`/endpoints/${UNKNOWN_ID}`, { active: false })).statusCode).toBe(404);
+  });
+});
+
+describe('endereços internos', () => {
+  const PRIVATE = [
+    'http://127.0.0.1:4000',
+    'http://localhost',
+    'http://169.254.169.254/latest/meta-data',
+    'http://[::1]',
+  ];
+
+  beforeEach(async () => {
+    await app.close();
+    app = buildTestApp({ allowPrivate: false });
+    loja = await createClient(app, 'Loja protegida');
+  });
+
+  it.each(PRIVATE)('recusa o cadastro de %s', async (url) => {
+    const res = await loja.post('/endpoints', { ...VALID, url });
+
+    expect(res.statusCode).toBe(400);
+    expect(res.json().error).toMatchObject({
+      code: 'VALIDATION_ERROR',
+      details: [{ path: 'url', message: expect.any(String) }],
+    });
+    expect(await db.endpoint.count()).toBe(0);
+  });
+
+  it.each(PRIVATE)('recusa trocar a URL para %s', async (url) => {
+    const { id } = (await loja.post('/endpoints', VALID)).json();
+
+    const res = await loja.patch(`/endpoints/${id}`, { url });
+
+    expect(res.statusCode).toBe(400);
+    expect(res.json().error.details).toEqual([{ path: 'url', message: expect.any(String) }]);
+    expect((await loja.get(`/endpoints/${id}`)).json().url).toBe(VALID.url);
+  });
+
+  it('continua aceitando endereço público e edição sem URL', async () => {
+    const created = await loja.post('/endpoints', VALID);
+    const edited = await loja.patch(`/endpoints/${created.json().id}`, { active: false });
+
+    expect([created.statusCode, edited.statusCode]).toEqual([201, 200]);
   });
 });
