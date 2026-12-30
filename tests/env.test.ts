@@ -1,9 +1,11 @@
+import { randomBytes } from 'node:crypto';
 import { expect, it } from 'vitest';
 import { loadEnv } from '../src/env.ts';
 
 const DATABASE_URL = 'postgresql://postgres:postgres@127.0.0.1:5432/webhooks';
 const REDIS_URL = 'redis://127.0.0.1:6379';
-const REQUIRED = { DATABASE_URL, REDIS_URL };
+const SECRETS_KEY = randomBytes(32).toString('base64');
+const REQUIRED = { DATABASE_URL, REDIS_URL, SECRETS_KEY };
 
 it('usa os padrões quando só o obrigatório é informado', () => {
   expect(loadEnv(REQUIRED)).toEqual({
@@ -11,6 +13,7 @@ it('usa os padrões quando só o obrigatório é informado', () => {
     HOST: '127.0.0.1',
     PORT: 3000,
     ...REQUIRED,
+    SECRETS_KEY: Buffer.from(SECRETS_KEY, 'base64'),
     ALLOW_PRIVATE_ENDPOINTS: false,
   });
 });
@@ -46,6 +49,19 @@ it.each([undefined, '', 'localhost:6379', 'http://localhost:6379'])(
 );
 
 it.each([
+  ['ausente', undefined],
+  ['vazia', ''],
+  ['curta', randomBytes(16).toString('base64')],
+  ['longa', randomBytes(33).toString('base64')],
+  ['que não é base64', 'x'.repeat(43) + '!'],
+])('recusa SECRETS_KEY %s, sem mostrar o valor', (_name, value) => {
+  const load = () => loadEnv({ ...REQUIRED, SECRETS_KEY: value });
+
+  expect(load).toThrow(/SECRETS_KEY/);
+  if (value) expect(load).not.toThrow(value);
+});
+
+it.each([
   ['true', true],
   ['false', false],
 ])('lê ALLOW_PRIVATE_ENDPOINTS=%s', (value, expected) => {
@@ -62,6 +78,6 @@ it.each(['', 'sim', '2'])('recusa ALLOW_PRIVATE_ENDPOINTS=%j', (value) => {
 
 it('mostra todos os campos inválidos de uma vez', () => {
   expect(() => loadEnv({ PORT: 'abc', NODE_ENV: 'prod' })).toThrow(
-    /^Variáveis de ambiente inválidas:[\s\S]*NODE_ENV[\s\S]*PORT[\s\S]*DATABASE_URL[\s\S]*REDIS_URL/,
+    /^Variáveis de ambiente inválidas:[\s\S]*NODE_ENV[\s\S]*PORT[\s\S]*DATABASE_URL[\s\S]*REDIS_URL[\s\S]*SECRETS_KEY/,
   );
 });

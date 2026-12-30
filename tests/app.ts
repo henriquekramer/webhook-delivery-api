@@ -3,6 +3,7 @@ import { buildApp, type BuildAppOptions } from '../src/app.ts';
 import { createApplication } from '../src/auth/applications.ts';
 import type { DeliveryQueue } from '../src/deliveries/queue.ts';
 import { db } from './db.ts';
+import { secretsKey } from './secrets-key.ts';
 
 // A maioria dos testes não precisa do Redis: as entregas ficam em `pending`.
 const noQueue: DeliveryQueue = {
@@ -13,7 +14,7 @@ const noQueue: DeliveryQueue = {
 
 /** A API com o banco dos testes. Aceita endereços internos: os destinos ficam nesta máquina. */
 export function buildTestApp(options: Partial<BuildAppOptions> = {}) {
-  return buildApp({ db, queue: noQueue, allowPrivate: true, ...options });
+  return buildApp({ db, queue: noQueue, secretsKey, allowPrivate: true, ...options });
 }
 
 export type Client = Awaited<ReturnType<typeof createClient>>;

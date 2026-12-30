@@ -1,15 +1,18 @@
+import { randomBytes } from 'node:crypto';
 import { pino } from 'pino';
 import { afterEach, beforeEach, expect, it } from 'vitest';
 import { createApplication } from '../src/auth/applications.ts';
 import { deliver as deliverWith } from '../src/deliveries/deliver.ts';
+import { encryptSecret, generateSecret } from '../src/endpoints/secret.ts';
 import { db } from './db.ts';
 import { startDestination, type Destination } from './destination.ts';
+import { secretsKey } from './secrets-key.ts';
 
 const log = pino({ level: 'silent' });
 const UNKNOWN_ID = '01a2bcf4-883c-71fb-97cd-b63574179a6c';
 
 /** Os destinos dos testes ficam nesta máquina. */
-const deliver = (id: string) => deliverWith(db, id, log, { allowPrivate: true });
+const deliver = (id: string) => deliverWith(db, id, log, { secretsKey, allowPrivate: true });
 
 let destination: Destination;
 
@@ -27,7 +30,7 @@ async function createDelivery(path = '/', active = true) {
       applicationId,
       url: destination.url + path,
       eventTypes: ['order.paid'],
-      secret: 'whsec_c2VncmVkbw==',
+      secret: encryptSecret(generateSecret(), secretsKey),
       active,
     },
   });
@@ -177,11 +180,21 @@ it('ignora uma entrega que não existe', async () => {
 it('por padrão, não envia para endereço interno, e tenta de novo como em outra falha', async () => {
   const { id } = await createDelivery();
 
-  expect(await deliverWith(db, id, log)).toEqual(expect.any(Date));
+  expect(await deliverWith(db, id, log, { secretsKey })).toEqual(expect.any(Date));
 
   expect(await find(id)).toMatchObject({
     status: 'pending',
     attempts: [{ responseStatus: null, error: 'BLOCKED_ADDRESS' }],
   });
+  expect(destination.received).toHaveLength(0);
+});
+
+it('com a SECRETS_KEY errada, lança erro sem gastar tentativa nem mostrar o segredo', async () => {
+  const { id } = await createDelivery();
+  const wrongKey = { secretsKey: randomBytes(32), allowPrivate: true };
+
+  await expect(deliverWith(db, id, log, wrongKey)).rejects.toThrow('SECRETS_KEY');
+
+  expect(await find(id)).toMatchObject({ status: 'pending', cycleAttempts: 0, attempts: [] });
   expect(destination.received).toHaveLength(0);
 });

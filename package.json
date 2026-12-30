@@ -24,6 +24,7 @@
     "db:deploy": "node --env-file-if-exists=.env node_modules/prisma/build/index.js migrate deploy",
     "db:studio": "node --env-file-if-exists=.env node_modules/prisma/build/index.js studio",
     "app:create": "node --env-file-if-exists=.env scripts/create-app.ts",
+    "secrets:encrypt": "node --env-file-if-exists=.env scripts/encrypt-secrets.ts",
     "receiver": "node scripts/receiver.ts"
   },
   "dependencies": {

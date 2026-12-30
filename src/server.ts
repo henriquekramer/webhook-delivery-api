@@ -5,7 +5,13 @@ import { startup } from './startup.ts';
 const { env, log, db } = await startup();
 
 const queue = createDeliveryQueue(env.REDIS_URL, log);
-const app = buildApp({ db, queue, log, allowPrivate: env.ALLOW_PRIVATE_ENDPOINTS });
+const app = buildApp({
+  db,
+  queue,
+  log,
+  secretsKey: env.SECRETS_KEY,
+  allowPrivate: env.ALLOW_PRIVATE_ENDPOINTS,
+});
 
 for (const signal of ['SIGINT', 'SIGTERM'] as const) {
   // Para de aceitar conexões e espera as requisições em andamento.

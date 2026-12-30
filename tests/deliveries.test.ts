@@ -7,6 +7,7 @@ import type { DeliveryStatus } from '../src/generated/client.ts';
 import { buildTestApp, createClient, type Client } from './app.ts';
 import { db } from './db.ts';
 import { startDestination, type Destination } from './destination.ts';
+import { secretsKey } from './secrets-key.ts';
 
 const log = pino({ level: 'silent' });
 const EVENT = { type: 'order.paid', data: { orderId: 42 } };
@@ -15,7 +16,11 @@ const ISO_DATE = /^\d{4}-\d\d-\d\dT.*Z$/;
 
 /** Os destinos dos testes ficam nesta máquina. */
 const deliver = (id: string, retryDelaysMs?: number[]) =>
-  deliverWith(db, id, log, { allowPrivate: true, ...(retryDelaysMs && { retryDelaysMs }) });
+  deliverWith(db, id, log, {
+    secretsKey,
+    allowPrivate: true,
+    ...(retryDelaysMs && { retryDelaysMs }),
+  });
 
 const enqueue = vi.fn<DeliveryQueue['enqueue']>(async () => {});
 

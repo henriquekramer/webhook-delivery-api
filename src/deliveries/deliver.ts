@@ -1,4 +1,5 @@
 import type { FastifyBaseLogger } from 'fastify';
+import { decryptSecret } from '../endpoints/secret.ts';
 import type { PrismaClient } from '../generated/client.ts';
 import { send, type SendResult } from './send.ts';
 
@@ -15,6 +16,8 @@ const ENDPOINT_DISABLED: SendResult = {
 };
 
 export type DeliverOptions = {
+  /** Decifra o segredo do destino, para assinar. */
+  secretsKey: Buffer;
   /** Permite destinos na rede interna. */
   allowPrivate?: boolean;
   /** Esperas entre as tentativas. Só os testes informam. */
@@ -29,7 +32,7 @@ export async function deliver(
   db: PrismaClient,
   deliveryId: string,
   log: FastifyBaseLogger,
-  { allowPrivate = false, retryDelaysMs = RETRY_DELAYS_MS }: DeliverOptions = {},
+  { secretsKey, allowPrivate = false, retryDelaysMs = RETRY_DELAYS_MS }: DeliverOptions,
 ): Promise<Date | null> {
   const delivery = await db.delivery.findUnique({
     where: { id: deliveryId, status: 'pending' },
@@ -54,7 +57,8 @@ export async function deliver(
     ? await send(
         {
           url: endpoint.url,
-          secret: endpoint.secret,
+          // Se falhar, o erro é nosso, e não do destino: a tentativa não é gasta.
+          secret: decryptSecret(endpoint.secret, secretsKey),
           id: event.id,
           body: JSON.stringify({
             type: event.type,

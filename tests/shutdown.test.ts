@@ -10,6 +10,7 @@ import { buildTestApp, createClient } from './app.ts';
 import { db } from './db.ts';
 import { startDestination, type Destination } from './destination.ts';
 import { startRedisLink, type RedisLink } from './redis-link.ts';
+import { secretsKey } from './secrets-key.ts';
 
 const EVENT = { type: 'order.paid', data: { orderId: 42 } };
 const log = pino({ level: 'silent' });
@@ -43,6 +44,7 @@ it('a API encerra mesmo com o Redis fora do ar e um pedido esperando por ele', a
       PORT: String(port),
       DATABASE_URL: inject('databaseUrl'),
       REDIS_URL: link.url,
+      SECRETS_KEY: secretsKey.toString('base64'),
     },
     stdio: 'ignore',
   });
@@ -71,7 +73,13 @@ it('a API encerra mesmo com o Redis fora do ar e um pedido esperando por ele', a
 }, 15_000);
 
 it('o worker desiste de esperar o Redis, mas grava o envio que estava em andamento', async () => {
-  const worker = createDeliveryWorker({ db, redisUrl: link.url, log, allowPrivate: true });
+  const worker = createDeliveryWorker({
+    db,
+    redisUrl: link.url,
+    log,
+    secretsKey,
+    allowPrivate: true,
+  });
   const { client } = await createClientWithEndpoint('/slow');
   const { deliveries } = (await client.post('/events', EVENT)).json();
   await redis.add('deliver', { deliveryId: deliveries[0].id }, { jobId: deliveries[0].id });
@@ -84,7 +92,13 @@ it('o worker desiste de esperar o Redis, mas grava o envio que estava em andamen
 });
 
 it('com o Redis no ar, o worker encerra sem esperar o limite', async () => {
-  const worker = createDeliveryWorker({ db, redisUrl: link.url, log, allowPrivate: true });
+  const worker = createDeliveryWorker({
+    db,
+    redisUrl: link.url,
+    log,
+    secretsKey,
+    allowPrivate: true,
+  });
   await worker.waitUntilReady();
 
   expect(await stopWorker(worker, 5000)).toBe(true);

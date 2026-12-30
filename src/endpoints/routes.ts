@@ -10,7 +10,7 @@ import {
   endpointResponse,
   updateEndpointBody,
 } from './schemas.ts';
-import { generateSecret } from './secret.ts';
+import { encryptSecret, generateSecret } from './secret.ts';
 
 const tags = ['Destinos'];
 
@@ -41,11 +41,11 @@ function assertPublic(url: string): void {
 
 const notFound = () => new AppError(404, 'NOT_FOUND', 'Destino não encontrado.');
 
-type EndpointRoutesOptions = { db: PrismaClient; allowPrivate: boolean };
+type EndpointRoutesOptions = { db: PrismaClient; secretsKey: Buffer; allowPrivate: boolean };
 
 export const endpointRoutes: FastifyPluginAsyncZod<EndpointRoutesOptions> = async (
   app,
-  { db, allowPrivate },
+  { db, secretsKey, allowPrivate },
 ) => {
   app.post(
     '/endpoints',
@@ -62,7 +62,11 @@ export const endpointRoutes: FastifyPluginAsyncZod<EndpointRoutesOptions> = asyn
 
       const secret = generateSecret();
       const endpoint = await db.endpoint.create({
-        data: { ...request.body, secret, applicationId: request.application.id },
+        data: {
+          ...request.body,
+          secret: encryptSecret(secret, secretsKey),
+          applicationId: request.application.id,
+        },
         select: publicFields,
       });
 

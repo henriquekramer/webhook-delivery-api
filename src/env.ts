@@ -7,6 +7,11 @@ const envSchema = z.object({
   PORT: z.coerce.number().int().min(1).max(65535).default(3000),
   DATABASE_URL: z.url({ protocol: /^postgres(ql)?$/ }),
   REDIS_URL: z.url({ protocol: /^rediss?$/ }),
+  // Cifra os segredos dos destinos: 32 bytes em base64.
+  SECRETS_KEY: z
+    .base64()
+    .transform((value) => Buffer.from(value, 'base64'))
+    .refine((key) => key.length === 32, 'Deve ter 32 bytes em base64: openssl rand -base64 32'),
   // Só em desenvolvimento, para o destino de teste funcionar nesta máquina.
   ALLOW_PRIVATE_ENDPOINTS: z.stringbool({ truthy: ['true'], falsy: ['false'] }).default(false),
 });

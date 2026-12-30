@@ -22,6 +22,8 @@ export type BuildAppOptions = {
   queue: DeliveryQueue;
   /** Sem ele, a API não registra nada, como na maioria dos testes. */
   log?: FastifyBaseLogger;
+  /** Cifra os segredos dos destinos no banco. */
+  secretsKey: Buffer;
   /** Aceita destinos na rede interna. Só em desenvolvimento e nos testes. */
   allowPrivate?: boolean;
 };
@@ -31,6 +33,7 @@ export function buildApp({
   db,
   queue,
   log,
+  secretsKey,
   allowPrivate = false,
 }: BuildAppOptions): FastifyInstance {
   const app = Fastify({
@@ -54,7 +57,7 @@ export function buildApp({
   // Tudo o que for registrado aqui dentro exige a API key.
   app.register(async (scope) => {
     requireApiKey(scope, db);
-    scope.register(endpointRoutes, { db, allowPrivate });
+    scope.register(endpointRoutes, { db, secretsKey, allowPrivate });
     scope.register(eventRoutes, { db, queue });
     scope.register(deliveryRoutes, { db, queue });
   });

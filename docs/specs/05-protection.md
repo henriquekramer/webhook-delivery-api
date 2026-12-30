@@ -68,10 +68,10 @@ scripts/encrypt-secrets.ts       cifra os segredos que já existem
 - `npm run secrets:encrypt` cifra os segredos que já existem. Pode rodar mais de uma vez: ignora os já cifrados.
 - Chave errada é erro nosso, não do destino: não gasta tentativa e aparece no log, sem o segredo.
 
-- [ ] Testes em `tests/secret.test.ts`: ida e volta; o mesmo segredo gera textos diferentes; valor alterado ou outra chave lança erro. Em `tests/endpoints.test.ts`: o banco não guarda o segredo devolvido.
-- [ ] O destino continua conferindo a assinatura com o segredo da criação. O script cifra uma vez só. `loadEnv` recusa chave ausente ou de outro tamanho.
-- [ ] Rodar e ver falhar. Implementar.
-- [ ] Commit: `feat: segredos cifrados no banco`.
+- [x] Testes em `tests/secret.test.ts`: ida e volta; o mesmo segredo gera textos diferentes; valor alterado ou outra chave lança erro. Em `tests/endpoints.test.ts`: o banco não guarda o segredo devolvido.
+- [x] O destino continua conferindo a assinatura com o segredo da criação. O script cifra uma vez só. `loadEnv` recusa chave ausente ou de outro tamanho.
+- [x] Rodar e ver falhar. Implementar.
+- [x] Commit: `feat: segredos cifrados no banco`.
 
 ## Tarefa 3: limite por API key
 

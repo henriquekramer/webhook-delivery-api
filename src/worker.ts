@@ -9,6 +9,7 @@ const worker = createDeliveryWorker({
   db,
   redisUrl: env.REDIS_URL,
   log,
+  secretsKey: env.SECRETS_KEY,
   allowPrivate: env.ALLOW_PRIVATE_ENDPOINTS,
 });
 log.info('Worker aguardando entregas');
