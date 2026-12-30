@@ -106,9 +106,9 @@ scripts/encrypt-secrets.ts       cifra os segredos que já existem
 
 ## Tarefa 5: README e PR
 
-- [ ] README: variáveis novas, como gerar a `SECRETS_KEY`, os dois limites e os endereços recusados. Sai o aviso de não publicar. Executar os comandos como estão escritos.
-- [ ] `DESIGN.md`: regras da proteção e limitações. `CLAUDE.md`: requisição para URL de usuário só pelo `send`; segredo só cifrado.
-- [ ] Commit: `docs: proteção`. Push, PR e CI verde.
+- [x] README: variáveis novas, como gerar a `SECRETS_KEY`, os dois limites e os endereços recusados. Sai o aviso de não publicar. Executar os comandos como estão escritos.
+- [x] `DESIGN.md`: regras da proteção e limitações. `CLAUDE.md`: requisição para URL de usuário só pelo `send`; segredo só cifrado.
+- [x] Commit: `docs: proteção`. Push, PR e CI verde.
 
 ---
 
